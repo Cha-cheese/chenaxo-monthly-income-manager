@@ -1,0 +1,10 @@
+import { createClient } from '@supabase/supabase-js';
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+export const supabase = url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+export function dueDateForMonth(year:number, monthIndex:number, dueDay:number): string {
+  const last = new Date(year, monthIndex + 1, 0).getDate();
+  const day = Math.min(Math.max(1, dueDay), last);
+  return `${year}-${String(monthIndex+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+}
+export const money = (n:number) => new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',maximumFractionDigits:2}).format(n);
