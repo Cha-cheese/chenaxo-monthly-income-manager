@@ -1,0 +1,338 @@
+.mobile-lock-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 99999;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    overflow-y: auto;
+    background: var(--bg, #f4f6fb);
+    color: var(--text, #172033);
+    font-family: inherit;
+}
+.mobile-lock-card {
+    width: min(100%, 390px);
+    padding: 30px 24px;
+    border: 1px solid var(--border, #e3e8f0);
+    border-radius: 24px;
+    background: var(--surface, #fff);
+    box-shadow: 0 24px 70px rgba(22, 34, 55, .12);
+    text-align: center;
+}
+.mobile-lock-mark {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    margin: 0 auto 18px;
+    border-radius: 18px;
+    background: #172b4d;
+    color: #fff;
+    font-size: 25px;
+    font-weight: 800;
+}
+.mobile-lock-eyebrow {
+    margin: 0 0 8px;
+    color: var(--muted, #718096);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .12em;
+}
+.mobile-lock-card h1 {
+    margin: 0 0 8px;
+    font-size: 24px;
+    font-weight: 800;
+}
+.mobile-lock-description {
+    margin: 0 0 22px;
+    color: var(--muted, #718096);
+    font-size: 14px;
+    line-height: 1.65;
+}
+.mobile-lock-form {
+    display: grid;
+    gap: 10px;
+    text-align: left;
+}
+.mobile-lock-form label {
+    margin-top: 4px;
+    font-size: 13px;
+    font-weight: 700;
+}
+.mobile-lock-form input {
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 52px;
+    padding: 12px 14px;
+    border: 1px solid var(--border, #d9e0ea);
+    border-radius: 12px;
+    background: var(--input-bg, #fff);
+    color: var(--text, #172033);
+    font: inherit;
+    font-size: 21px;
+    letter-spacing: .3em;
+    text-align: center;
+}
+.mobile-lock-primary,
+.mobile-lock-secondary,
+.mobile-lock-biometric,
+.mobile-lock-forgot {
+    width: 100%;
+    min-height: 48px;
+    border: 0;
+    border-radius: 12px;
+    font: inherit;
+    font-weight: 750;
+    cursor: pointer;
+}
+.mobile-lock-primary {
+    margin-top: 8px;
+    background: #244b83;
+    color: #fff;
+}
+.mobile-lock-primary:disabled,
+.mobile-lock-secondary:disabled,
+.mobile-lock-biometric:disabled,
+.mobile-lock-forgot:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+.mobile-lock-secondary {
+    margin-top: 10px;
+    background: transparent;
+    color: var(--text, #172033);
+    border: 1px solid var(--border, #d9e0ea);
+}
+.mobile-lock-biometric {
+    margin: 0 0 16px;
+    background: #edf3ff;
+    color: #244b83;
+}
+.mobile-lock-forgot {
+    min-height: auto;
+    margin-top: 20px;
+    padding: 8px;
+    background: transparent;
+    color: var(--muted, #718096);
+    font-size: 12px;
+}
+.mobile-lock-error {
+    margin: 4px 0;
+    color: #c0392b;
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: left;
+}
+.mobile-lock-footnote {
+    margin: 18px 0 0;
+    color: var(--muted, #718096);
+    font-size: 11px;
+    line-height: 1.5;
+}
+.mobile-lock-biometric-icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 18px;
+    border-radius: 20px;
+    background: #edf3ff;
+    color: #244b83;
+    font-size: 38px;
+}
+.mobile-lock-spinner {
+    width: 34px;
+    height: 34px;
+    margin: 0 auto 18px;
+    border: 3px solid #dbe4f1;
+    border-top-color: #244b83;
+    border-radius: 50%;
+    animation: mobile-lock-spin .8s linear infinite;
+}
+@keyframes mobile-lock-spin { to { transform: rotate(360deg); } }
+
+
+/* Keep the PIN screen usable when the iOS keyboard reduces the viewport. */
+.mobile-lock-screen {
+    box-sizing: border-box;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: max(18px, env(safe-area-inset-top)) 18px max(18px, env(safe-area-inset-bottom));
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+}
+.mobile-lock-card {
+    box-sizing: border-box;
+    max-width: 100%;
+}
+.mobile-lock-form input {
+    font-size: 16px;
+    scroll-margin-block: 20px;
+}
+@media (max-height: 650px) {
+    .mobile-lock-screen {
+        place-items: start center;
+        overflow-y: auto;
+        padding-top: max(12px, env(safe-area-inset-top));
+        padding-bottom: max(12px, env(safe-area-inset-bottom));
+    }
+    .mobile-lock-card {
+        margin: 0 auto;
+    }
+}
+
+/* In-app PIN change panel */
+.mobile-lock-settings-trigger {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    z-index: 99990;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 42px;
+    padding: 0 14px;
+    border: 1px solid #d9e1ee;
+    border-radius: 999px;
+    background: #fff;
+    color: #244b83;
+    box-shadow: 0 5px 20px rgba(22, 34, 55, .16);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 750;
+}
+.mobile-lock-settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 100000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-y: auto;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+    box-sizing: border-box;
+    background: rgba(12, 23, 42, .58);
+    -webkit-overflow-scrolling: touch;
+}
+.mobile-lock-settings-panel {
+    width: min(100%, 430px);
+    max-height: calc(100dvh - 28px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+    padding: 22px;
+    border: 1px solid var(--border, #e3e8f0);
+    border-radius: 20px;
+    background: var(--surface, #fff);
+    color: var(--text, #172033);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .24);
+}
+.mobile-lock-settings-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+.mobile-lock-settings-heading h2 {
+    margin: 0;
+    font-size: 21px;
+}
+.mobile-lock-settings-heading .mobile-lock-eyebrow {
+    margin-bottom: 5px;
+}
+.mobile-lock-settings-close {
+    flex: 0 0 36px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border, #d9e0ea);
+    border-radius: 10px;
+    background: transparent;
+    color: inherit;
+    font-size: 23px;
+}
+.mobile-lock-settings-panel .mobile-lock-description {
+    font-size: 13px;
+    margin-bottom: 14px;
+}
+.mobile-lock-settings-divider {
+    height: 1px;
+    margin: 18px 0 12px;
+    background: var(--border, #e3e8f0);
+}
+.mobile-lock-settings-recovery {
+    margin: 0;
+    color: var(--muted, #718096);
+    font-size: 12px;
+    line-height: 1.6;
+}
+.mobile-lock-settings-panel .mobile-lock-forgot {
+    margin-top: 8px;
+    color: #a33d43;
+}
+.mobile-lock-settings-toast {
+    position: fixed;
+    left: 50%;
+    bottom: max(68px, calc(env(safe-area-inset-bottom) + 60px));
+    z-index: 99991;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: calc(100vw - 32px);
+    transform: translateX(-50%);
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: #eaf7ef;
+    color: #18794e;
+    box-shadow: 0 6px 22px rgba(0,0,0,.12);
+    font-size: 13px;
+}
+.mobile-lock-settings-toast button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 18px;
+}
+@media (max-height: 650px) {
+    .mobile-lock-settings-backdrop {
+        align-items: flex-start;
+    }
+    .mobile-lock-settings-panel {
+        max-height: calc(100dvh - 24px);
+    }
+}
+
+
+/* Allow deliberate finger-scrolling; do not auto-scroll focused PIN fields. */
+.mobile-lock-screen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+.mobile-lock-card {
+    flex: 0 0 auto;
+    margin: auto;
+}
+.mobile-lock-settings-backdrop {
+    align-items: flex-start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    touch-action: pan-y;
+}
+.mobile-lock-settings-panel {
+    flex: 0 0 auto;
+    margin: auto;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
+}
+.mobile-lock-form input {
+    font-size: 16px !important;
+    touch-action: manipulation;
+}
+.mobile-lock-settings-panel .mobile-lock-secondary {
+    margin-top: 2px;
+}

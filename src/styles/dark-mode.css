@@ -1,0 +1,579 @@
+
+/* =========================================
+   DARK MODE - GLOBAL
+========================================= */
+
+[data-theme='dark'] body,
+[data-theme='dark'] .app-shell,
+[data-theme='dark'] .main,
+[data-theme='dark'] .content {
+    background: var(--color-background);
+    color: var(--color-text);
+}
+
+[data-theme='dark'] .sidebar {
+    background: #111827;
+}
+
+[data-theme='dark'] .topbar,
+[data-theme='dark'] .panel,
+[data-theme='dark'] .stat-card,
+[data-theme='dark'] .modal,
+[data-theme='dark'] .login-card,
+[data-theme='dark'] .calendar-panel,
+[data-theme='dark'] .member-panel {
+    background: var(--color-surface);
+    color: var(--color-text);
+    border-color: var(--color-border);
+}
+
+/* =========================================
+   TEXT
+========================================= */
+
+[data-theme='dark'] h1,
+[data-theme='dark'] h2,
+[data-theme='dark'] h3,
+[data-theme='dark'] h4,
+[data-theme='dark'] .welcome-row h1,
+[data-theme='dark'] .panel-head h3,
+[data-theme='dark'] .billing-empty h3,
+[data-theme='dark'] .billing-modal-head h3,
+[data-theme='dark'] .billing-section-title,
+[data-theme='dark'] .billing-detail-summary b,
+[data-theme='dark'] .billing-payment-row b,
+[data-theme='dark'] .empty-state h3 {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .breadcrumb,
+[data-theme='dark'] .muted,
+[data-theme='dark'] .eyebrow,
+[data-theme='dark'] .today,
+[data-theme='dark'] .panel-head p,
+[data-theme='dark'] .billing-modal-head p,
+[data-theme='dark'] .billing-payment-row small,
+[data-theme='dark'] .billing-empty,
+[data-theme='dark'] .empty-state p,
+[data-theme='dark'] .billing-footer {
+    color: #c2ccdc;
+}
+
+/* =========================================
+   DASHBOARD - STAT CARDS
+========================================= */
+
+[data-theme='dark'] .stat-card strong {
+    color: #ffffff !important;
+    font-weight: 800;
+    text-shadow: 0 1px 8px #ffffff18;
+}
+
+[data-theme='dark'] .stat-card > span {
+    color: #e0e7f5 !important;
+}
+
+[data-theme='dark'] .stat-card small {
+    color: #b8c6dc !important;
+}
+
+[data-theme='dark'] .stat-icon.blue {
+    background: #303b65;
+    color: #a9b5ff;
+}
+
+[data-theme='dark'] .stat-icon.green {
+    background: #23483e;
+    color: #75dfb4;
+}
+
+[data-theme='dark'] .stat-icon.orange {
+    background: #4b3b2b;
+    color: #ffca83;
+}
+
+[data-theme='dark'] .stat-icon.purple {
+    background: #40365c;
+    color: #c3aaff;
+}
+
+/* Upcoming payment amounts */
+
+[data-theme='dark'] .due-row strong {
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    text-shadow: 0 0 8px #ffffff20;
+}
+
+[data-theme='dark'] .due-row {
+    border-color: var(--color-border);
+}
+
+[data-theme='dark'] .due-row .person-info,
+[data-theme='dark'] .due-row .person-info strong {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .due-row .person-info small {
+    color: #c2ccdc;
+}
+
+/* =========================================
+   MEMBER TABLE
+========================================= */
+
+[data-theme='dark'] .table-wrap th {
+    background: #29364b;
+    color: #c2ccdc;
+}
+
+[data-theme='dark'] .table-wrap td,
+[data-theme='dark'] .table-wrap tbody tr td {
+    color: #cbd5e5;
+    border-color: var(--color-border);
+}
+
+[data-theme='dark'] .table-person,
+[data-theme='dark'] .table-person b {
+    color: #f0f4fc;
+}
+
+[data-theme='dark'] .active-status {
+    background: #21483c;
+    color: #78dfb6;
+}
+
+/* =========================================
+   BILLING PAGE
+========================================= */
+
+[data-theme='dark'] .billing-table td {
+    color: #cbd5e5;
+}
+
+[data-theme='dark'] .billing-table td b,
+[data-theme='dark'] .billing-table .table-person,
+[data-theme='dark'] .billing-table .table-person b {
+    color: #ffffff !important;
+    font-weight: 700;
+}
+
+[data-theme='dark'] .billing-month-input {
+    background: #29364b;
+    color: #f3f6fc;
+    border-color: #465570;
+}
+
+[data-theme='dark'] .billing-empty {
+    color: #b8c4d8;
+}
+
+[data-theme='dark'] .billing-empty h3 {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .billing-remaining {
+    color: #ffca83 !important;
+}
+
+/* Billing detail button */
+
+[data-theme='dark'] .billing-detail-button {
+    background: #34435c;
+    color: #f0f4fc;
+    border: 1px solid #7184a3;
+}
+
+[data-theme='dark'] .billing-detail-button:hover {
+    background: #536a8d;
+    color: #ffffff;
+    border-color: #a5b4fc;
+}
+
+/* Payment button */
+
+[data-theme='dark'] .billing-pay-button {
+    background: #7182f5;
+    color: #ffffff;
+    border-color: #7182f5;
+}
+
+[data-theme='dark'] .billing-pay-button:hover {
+    background: #8997ff;
+    border-color: #8997ff;
+    color: #10182a;
+}
+
+/* Bill statuses */
+
+[data-theme='dark'] .bill-paid {
+    background: #21483c;
+    color: #83e4bd;
+}
+
+[data-theme='dark'] .bill-partial {
+    background: #4b3b27;
+    color: #ffd08c;
+}
+
+[data-theme='dark'] .bill-overdue {
+    background: #512e39;
+    color: #ffabb1;
+}
+
+[data-theme='dark'] .bill-unpaid {
+    background: #35435a;
+    color: #d0d9e9;
+}
+
+/* Billing alerts */
+
+[data-theme='dark'] .billing-alert.billing-success {
+    background: #21483c;
+    color: #83e4bd;
+}
+
+[data-theme='dark'] .billing-alert.billing-error {
+    background: #512e39;
+    color: #ffabb1;
+}
+
+/* =========================================
+   BILLING DETAIL MODAL
+========================================= */
+
+[data-theme='dark'] .billing-detail-summary {
+    background: #29364b;
+}
+
+[data-theme='dark'] .billing-detail-summary span {
+    color: #b8c5d9;
+}
+
+[data-theme='dark'] .billing-detail-summary b {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .billing-section-title {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .billing-payment-row {
+    border-color: var(--color-border);
+}
+
+[data-theme='dark'] .billing-payment-row b {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .billing-payment-row small {
+    color: #b8c5d9;
+}
+
+[data-theme='dark'] .billing-footer {
+    border-color: var(--color-border);
+}
+
+[data-theme='dark'] .billing-footer button {
+    color: #a8b4ff;
+}
+
+
+/* CALENDAR - DARK MODE */
+
+[data-theme='dark'] .calendar-panel {
+    background: #202a3b !important;
+    border: 1px solid #52627d !important;
+}
+
+[data-theme='dark'] .calendar-grid {
+    border-top: 1px solid #647895 !important;
+    border-left: 1px solid #647895 !important;
+}
+
+[data-theme='dark'] .calendar-grid .weekday {
+    background: #405574 !important;
+    color: #fff !important;
+    border-right: 1px solid #7184a3 !important;
+    border-bottom: 1px solid #7184a3 !important;
+}
+
+[data-theme='dark'] .calendar-grid .calendar-day {
+    background: #29364b !important;
+    color: #fff !important;
+    border-right: 1px solid #647895 !important;
+    border-bottom: 1px solid #647895 !important;
+}
+
+[data-theme='dark'] .calendar-day > span {
+    color: #fff !important;
+}
+
+[data-theme='dark'] .calendar-day small {
+    background: #e5a997 !important;
+    color: #b56135 !important;
+    border: 1px solid #e5a997 !important;
+    border-radius: 5px;
+    padding: 4px 5px;
+    font-size: 9px;
+    font-weight: 600 !important;
+}
+
+[data-theme='dark'] .calendar-grid .calendar-day:hover {
+    background: #354967 !important;
+    border-color: #a5b4fc !important;
+}
+
+[data-theme='dark'] .calendar-grid .calendar-day.has-due {
+    background: #303e56 !important;
+}
+
+[data-theme='dark'] .calendar-panel .calendar-note {
+    color: #d5deed !important;
+}
+
+[data-theme='dark'] .calendar-panel .month-switch button {
+    background: #405574 !important;
+    color: #fff !important;
+    border: 1px solid #829bc4 !important;
+}
+
+[data-theme='dark'] .calendar-panel .month-switch button svg {
+    stroke: #fff !important;
+}
+
+[data-theme='dark'] .calendar-panel .month-switch button:hover {
+    background: #536a8d !important;
+    border-color: #a5b4fc !important;
+}
+
+
+/* =========================================
+   INPUTS AND FORMS
+========================================= */
+
+[data-theme='dark'] input,
+[data-theme='dark'] select,
+[data-theme='dark'] textarea,
+[data-theme='dark'] .billing-field input,
+[data-theme='dark'] .billing-field select,
+[data-theme='dark'] .searchbox,
+[data-theme='dark'] .searchbox input,
+[data-theme='dark'] .panel-head select,
+[data-theme='dark'] .modal input,
+[data-theme='dark'] .login-card input {
+    background: #29364b;
+    color: #f3f6fc;
+    border-color: #465570;
+}
+
+[data-theme='dark'] input::placeholder,
+[data-theme='dark'] textarea::placeholder {
+    color: #a1aec3;
+    opacity: 1;
+}
+
+[data-theme='dark'] .billing-field {
+    color: #d5deed;
+}
+
+[data-theme='dark'] input:focus,
+[data-theme='dark'] select:focus,
+[data-theme='dark'] textarea:focus {
+    border-color: #8997ff;
+    box-shadow: 0 0 0 3px #8997ff25;
+}
+
+/* =========================================
+   TOPBAR ICONS
+========================================= */
+
+[data-theme='dark'] .top-actions .icon-btn,
+[data-theme='dark'] .theme-toggle {
+    width: 35px;
+    height: 35px;
+    display: grid;
+    place-items: center;
+    background: #394b67 !important;
+    color: #ffffff !important;
+    border: 1px solid #7184a3 !important;
+    border-radius: 10px;
+}
+
+[data-theme='dark'] .top-actions .icon-btn svg,
+[data-theme='dark'] .theme-toggle svg {
+    color: #ffffff !important;
+    stroke: #ffffff !important;
+    stroke-width: 2.4;
+}
+
+[data-theme='dark'] .top-actions .icon-btn:hover,
+[data-theme='dark'] .theme-toggle:hover {
+    background: #536a8d !important;
+    border-color: #a5b4fc !important;
+}
+
+[data-theme='dark'] .topbar,
+[data-theme='dark'] .topbar .breadcrumb,
+[data-theme='dark'] .topbar .today {
+    color: #e2e9f7;
+}
+
+/* =========================================
+   MONTH NAVIGATION BUTTONS
+========================================= */
+
+[data-theme='dark'] .month-switch button {
+    background: #3b4c68 !important;
+    color: #ffffff !important;
+    border: 1px solid #7184a3 !important;
+    border-radius: 7px;
+}
+
+[data-theme='dark'] .month-switch button:hover {
+    background: #536a8d !important;
+    color: #ffffff !important;
+}
+
+/* =========================================
+   CLOSE BUTTONS
+========================================= */
+
+[data-theme='dark'] .close,
+[data-theme='dark'] .billing-modal .close {
+    background: #3b4c68 !important;
+    color: #ffffff !important;
+    border: 1px solid #7184a3 !important;
+    border-radius: 8px;
+}
+
+[data-theme='dark'] .close svg,
+[data-theme='dark'] .billing-modal .close svg {
+    color: #ffffff !important;
+    stroke: #ffffff !important;
+    stroke-width: 2.5;
+}
+
+[data-theme='dark'] .close:hover,
+[data-theme='dark'] .billing-modal .close:hover {
+    background: #a83f50 !important;
+    color: #ffffff !important;
+    border-color: #e77d8c !important;
+}
+
+/* =========================================
+   PRIMARY BUTTONS
+========================================= */
+
+[data-theme='dark'] .primary {
+    background: #7182f5;
+    color: #ffffff;
+}
+
+[data-theme='dark'] .primary:hover {
+    background: #8997ff;
+    color: #10182a;
+}
+
+[data-theme='dark'] .hint {
+    background: #29364b;
+    color: #c2ccdc;
+}
+
+/* =========================================
+   MODAL AND EMPTY STATES
+========================================= */
+
+[data-theme='dark'] .modal-backdrop {
+    background: #050914d9;
+}
+
+[data-theme='dark'] .modal label {
+    color: #d5deed;
+}
+
+[data-theme='dark'] .error {
+    color: #ffabb1;
+}
+
+[data-theme='dark'] .no-results,
+[data-theme='dark'] .empty-state {
+    color: #c2ccdc;
+}
+
+/* =========================================
+   THEME TOGGLE
+========================================= */
+
+.theme-toggle {
+    display: grid;
+    place-items: center;
+}
+
+/* DARK MODE - MEMBER TABLE ROW HOVER */
+[data-theme='dark'] .table-wrap tbody tr:hover {
+    background-color: #3a4861 !important;
+}
+
+[data-theme='dark'] .table-wrap tbody tr:hover td {
+    background-color: #3a4861 !important;
+}
+
+[data-theme='dark'] .billing-payment-note {
+    color: #d5deed !important;
+}
+
+/* ==============================
+   DASHBOARD PAYMENT - DARK MODE
+============================== */
+
+[data-theme='dark'] .dashboard-action {
+    background: linear-gradient(120deg, #202a3b, #27344a);
+    border-color: #3b4a63;
+}
+
+[data-theme='dark'] .dashboard-action-copy h2,
+[data-theme='dark'] .dashboard-summary-card strong {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .dashboard-action-copy p,
+[data-theme='dark'] .dashboard-summary-card span,
+[data-theme='dark'] .dashboard-summary-card small {
+    color: #b8c5d9;
+}
+
+[data-theme='dark'] .quick-pay-search {
+    background: #29364b;
+    border-color: #465570;
+    color: #b8c5d9;
+}
+
+[data-theme='dark'] .quick-pay-search input {
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .quick-pay-member {
+    background: #29364b;
+    border-color: #465570;
+    color: #f3f6fc;
+}
+
+[data-theme='dark'] .quick-pay-member:hover {
+    background: #35445e;
+    border-color: #8997ff;
+}
+
+[data-theme='dark'] .quick-pay-member-info small,
+[data-theme='dark'] .quick-pay-balance small,
+[data-theme='dark'] .quick-pay-footer {
+    color: #b8c5d9;
+}
+
+[data-theme='dark'] .quick-pay-balance b {
+    color: #ffca83;
+}
+
+[data-theme='dark'] .quick-pay-footer {
+    border-color: #465570;
+}

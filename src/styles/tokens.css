@@ -1,0 +1,80 @@
+:root {
+  /* Brand colors */
+  --color-primary: #6675e9;
+  --color-primary-hover: #5665d6;
+  --color-secondary: #111d36;
+
+  /* Background colors */
+  --color-background: #f5f7fb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #fafbfe;
+
+  /* Text colors */
+  --color-text: #18233b;
+  --color-text-secondary: #7f899e;
+  --color-text-muted: #a1aabe;
+  --color-text-light: #ffffff;
+
+  /* Status colors */
+  --color-success: #32a579;
+  --color-warning: #e49a43;
+  --color-danger: #c34b56;
+  --color-info: #6474e8;
+
+  /* Border and shadow */
+  --color-border: #edf0f5;
+  --shadow-card: 0 4px 16px #23345a06;
+
+  /* Border radius */
+  --radius-small: 7px;
+  --radius-button: 9px;
+  --radius-card: 13px;
+  --radius-modal: 16px;
+
+  /* Typography */
+  --font-thai: 'IBM Plex Sans Thai', sans-serif;
+  --font-english: 'Manrope', sans-serif;
+
+  /* Layout */
+  --sidebar-width: 248px;
+  --topbar-height: 76px;
+  --content-max-width: 1440px;
+}
+
+
+
+
+/* ==============================
+   DARK MODE THEME
+============================== */
+
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Brand */
+  --color-primary: #8997ff;
+  --color-primary-hover: #a0aaff;
+  --color-secondary: #e2e9f7;
+
+  /* Background */
+  --color-background: #151b29;
+  --color-surface: #202a3b;
+  --color-surface-muted: #29364b;
+
+  /* Text - เพิ่ม contrast */
+  --color-text: #f3f6fc;
+  --color-text-secondary: #c2ccdc;
+  --color-text-muted: #a1aec3;
+  --color-text-light: #ffffff;
+
+  /* Status */
+  --color-success: #65d6a8;
+  --color-warning: #ffc477;
+  --color-danger: #ff929b;
+  --color-info: #a0adff;
+
+  /* Border and shadow */
+  --color-border: #3c4960;
+  --shadow-card: 0 4px 18px #00000030;
+}

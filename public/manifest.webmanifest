@@ -1,1 +1,18 @@
-{"name":"Monthly Income Manager","short_name":"Income Manager","start_url":"/","display":"standalone","background_color":"#f5f7fb","theme_color":"#111d36","lang":"th","description":"ระบบจัดการรายรับรายเดือน"}
+{
+  "name": "Monthly Income Manager",
+  "short_name": "Income Manager",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5f7fb",
+  "theme_color": "#111d36",
+  "lang": "th",
+  "description": "Monthly Income Manager by CHENAXO",
+  "icons": [
+    {
+      "src": "/brand/monthly-income-manager-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

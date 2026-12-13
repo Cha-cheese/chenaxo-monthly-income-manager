@@ -1,0 +1,243 @@
+
+/* ==============================
+   STAT CARD
+============================== */
+
+.stat-card {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-card);
+    padding: 19px 20px;
+    display: grid;
+    justify-items: start;
+    gap: 7px;
+}
+
+/* DASHBOARD CARD HOVER */
+.stat-card {
+    transition: box-shadow 0.18s ease,
+                border-color 0.18s ease;
+}
+
+.stat-card:hover {
+    border-color: #cbd2ff;
+    box-shadow: 0 5px 18px rgba(86, 101, 214, 0.10);
+}
+
+.stat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    margin-bottom: 4px;
+}
+
+.stat-icon.blue {
+    background: #eef1ff;
+    color: var(--color-info);
+}
+
+.stat-icon.green {
+    background: #e9f8f1;
+    color: var(--color-success);
+}
+
+.stat-icon.orange {
+    background: #fff3e7;
+    color: var(--color-warning);
+}
+
+.stat-icon.purple {
+    background: #f2edff;
+    color: #9373df;
+}
+
+.stat-card > span {
+    font-size: 11px;
+    color: var(--color-text-secondary);
+}
+
+.stat-card strong {
+    font: 800 21px var(--font-english);
+    letter-spacing: -.7px;
+    color: #202c46;
+}
+
+.stat-card small {
+    font-size: 10px;
+    color: var(--color-text-muted);
+}
+
+
+
+/* ==============================
+   MEMBER TABLE
+============================== */
+
+.table-wrap {
+    overflow-x: auto;
+}
+
+.table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.table-person {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #34415b;
+}
+
+.table-person .person-avatar {
+    width: 29px;
+    height: 29px;
+}
+
+.status {
+    padding: 4px 9px;
+    border-radius: 20px;
+    font-size: 9px;
+}
+
+.active-status {
+    background: #eaf8f1;
+    color: #39a37a;
+}
+
+
+/* Member table structure */
+
+.table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.table-wrap th {
+    font-size: 9px;
+    color: #9ba4b6;
+    font-weight: 500;
+    background: #fafbfe;
+    padding: 11px 13px;
+}
+
+.table-wrap td {
+    font-size: 11px;
+    color: #526079;
+    padding: 12px 13px;
+    border-bottom: 1px solid #f0f2f6;
+}
+
+.table-wrap tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+
+/* TABLE ROW HOVER - LIGHT MODE */
+.table-wrap tbody tr {
+    transition: background-color 0.18s ease;
+}
+
+.table-wrap tbody tr:hover {
+    background: #f4f6ff;
+}
+/* =========================================
+   MEMBER TABLE - CLICKABLE NAME
+========================================= */
+
+.member-name-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-text);
+    font: inherit;
+    font-weight: 700;
+    text-align: left;
+    cursor: pointer;
+    transition: color .18s ease, transform .18s ease;
+}
+
+.member-name-button svg {
+    color: var(--color-text-muted);
+    transition: transform .18s ease, color .18s ease;
+}
+
+.member-name-button:hover {
+    color: var(--color-primary);
+}
+
+.member-name-button:hover svg {
+    color: var(--color-primary);
+    transform: translateX(3px);
+}
+
+.member-name-button:focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 4px;
+}
+
+.member-name-button:disabled {
+    cursor: default;
+}
+
+.member-name-button:disabled:hover {
+    color: var(--color-text);
+}
+
+[data-theme='dark'] .member-name-button {
+    color: var(--color-text);
+}
+
+[data-theme='dark'] .member-name-button:hover {
+    color: var(--color-primary);
+}
+
+
+/* DASHBOARD - ACCESSIBLE STAT TEXT */
+.stat-card > span {
+    font-size: 15px;
+    line-height: 1.5;
+}
+
+.stat-card strong {
+    font-size: 26px;
+    letter-spacing: -0.5px;
+}
+
+.stat-card small {
+    font-size: 14px;
+}
+
+/* LANGUAGE SELECTOR */
+.language-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    color: var(--color-text);
+    font-size: 13px;
+}
+
+.language-control select {
+    max-width: 120px;
+    padding: 7px 10px;
+    border: 1px solid var(--color-border, #dfe3ec);
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text);
+    font: inherit;
+    cursor: pointer;
+}

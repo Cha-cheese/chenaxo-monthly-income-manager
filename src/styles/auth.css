@@ -1,0 +1,157 @@
+/* iOS native login screen: keep the login panel stable while the keyboard opens. */
+.login-wrap {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    width: 100%;
+    /* The fixed inset container follows the resized WebView viewport. */
+    height: auto;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom));
+    background: var(--color-background, #f4f6fb);
+    box-sizing: border-box;
+}
+
+.login-card {
+    flex: 0 0 auto;
+    width: min(100%, 430px);
+    max-height: none;
+    margin: auto;
+    padding: 28px 26px;
+    border: 1px solid var(--color-border, #e3e8f0);
+    border-radius: 24px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #172033);
+    box-shadow: 0 20px 60px rgba(20, 35, 60, .12);
+    box-sizing: border-box;
+}
+
+.login-card label {
+    display: grid;
+    gap: 7px;
+    margin: 14px 0;
+    text-align: left;
+    color: var(--color-text, #172033);
+    font-size: 13px;
+    font-weight: 650;
+}
+
+.login-card input {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 48px;
+    padding: 11px 13px;
+    border: 1px solid var(--color-border, #d9e0ea);
+    border-radius: 11px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #172033);
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.4;
+    box-sizing: border-box;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.login-card input:focus {
+    outline: none;
+    border-color: var(--color-primary, #244b83);
+    box-shadow: 0 0 0 3px rgba(36, 75, 131, .12);
+}
+
+.login-card .login-brand-image {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+.login-card .auth-links {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.login-card .auth-links button {
+    border: 0;
+    padding: 6px 0;
+    background: transparent;
+    color: var(--color-primary, #244b83);
+    font: inherit;
+    font-size: 13px;
+}
+
+.login-card small {
+    display: block;
+    margin-top: 18px;
+    color: var(--color-text-secondary, #718096);
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+@media (max-width: 480px) {
+    .login-wrap {
+        padding-left: 16px;
+        padding-right: 16px;
+    }
+
+    .login-card {
+        padding: 24px 20px;
+        border-radius: 20px;
+    }
+}
+
+/* When the keyboard is visible, allow the page to scroll instead of scaling
+   the card. 16px input text also prevents iOS Safari's automatic zoom. */
+@media (max-height: 560px) {
+    .login-wrap {
+        align-items: flex-start;
+        padding-top: max(12px, env(safe-area-inset-top));
+        padding-bottom: 12px;
+    }
+
+    .login-card {
+        margin-top: 0;
+        margin-bottom: 0;
+    }
+}
+
+
+/* Login language selector */
+.login-language-switch {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 9px;
+    margin: 0 0 12px;
+    color: var(--color-text-secondary, #718096);
+    font-size: 13px;
+}
+
+.login-language-switch button {
+    border: 0;
+    padding: 5px 2px;
+    background: transparent;
+    color: var(--color-text-secondary, #718096);
+    font: inherit;
+    cursor: pointer;
+}
+
+.login-language-switch button.active {
+    color: var(--color-primary, #6675e9);
+    font-weight: 700;
+}
+
+.login-language-switch button:focus-visible {
+    outline: 2px solid var(--color-primary, #6675e9);
+    outline-offset: 3px;
+    border-radius: 4px;
+}

@@ -7,4 +7,4 @@ export function dueDateForMonth(year:number, monthIndex:number, dueDay:number): 
   const day = Math.min(Math.max(1, dueDay), last);
   return `${year}-${String(monthIndex+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
 }
-export const money = (n:number) => new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',maximumFractionDigits:2}).format(n);
+export const money = (n:number) => new Intl.NumberFormat(typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en-US' : 'th-TH',{style:'currency',currency:'THB',maximumFractionDigits:2}).format(n);

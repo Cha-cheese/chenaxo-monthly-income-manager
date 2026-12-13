@@ -5,3 +5,42 @@ dist/
 !.env.example
 .DS_Store
 *.log
+
+# Secrets and environment
+.env
+.env.*
+!.env.example
+
+# Dependencies and build
+node_modules/
+dist/
+.wrangler/
+.DS_Store
+
+# Database backups and private data
+backups/
+*.dump
+*.backup
+*.bak
+
+# Local development
+*.log
+
+# Local backups and snapshots
+*.before-*
+*.backup
+*.backup-*
+*.bak
+*.dump
+src.backup-*/
+platformfix/
+003_auth_signup_provisioning_STAGING_ONLY.sql
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# Temporary: production database migrations pending sanitization
+supabase/migrations/001_initial_schema.sql
+supabase/migrations/20261211_production_multitenant_ownership.sql

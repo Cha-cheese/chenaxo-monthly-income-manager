@@ -1,38 +1,1650 @@
-import { useEffect, useMemo, useState } from 'react';
-import { supabase, dueDateForMonth, money } from './lib';
-import { LayoutDashboard, CalendarDays, Users, History, ChartNoAxesCombined, Search, Bell, Plus, ArrowUpRight, Wallet, CircleCheck, Clock3, AlertCircle, Menu, LogOut, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react';
 
-type Tab='ภาพรวม'|'ปฏิทิน'|'สมาชิก'|'ประวัติ'|'รายงาน';
-type Member={id:string; nickname:string; surname:string; amount:number; dueDay:number; active:boolean};
-const demo:Member[]=[
- {id:'1',nickname:'มิน',surname:'ใจดี',amount:800,dueDay:5,active:true},
- {id:'2',nickname:'ฟ้า',surname:'แสงทอง',amount:1200,dueDay:15,active:true},
- {id:'3',nickname:'ต้น',surname:'สุขใจ',amount:650,dueDay:31,active:true},
- {id:'4',nickname:'พลอย',surname:'มั่นคง',amount:950,dueDay:28,active:true},
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import './styles/auth.css';
+import { supabase, money } from './lib';
+import {
+    LayoutDashboard,
+    CalendarDays,
+    Users,
+    History,
+    ReceiptText,
+    ChartNoAxesCombined,
+    Search,
+    Plus,
+    ArrowUpRight,
+    Wallet,
+    Menu,
+    LogOut,
+    UserRound,
+    Mail,
+    X,
+    ChevronLeft,
+    ChevronRight,
+    Sun,
+    Moon
+} from 'lucide-react';
+
+import DashboardPage from './components/DashboardPage';
+import MemberTable from './components/MemberTable';
+import MemberDetailPage from './components/MemberDetailPage';
+import BillingPage from './components/BillingPage';
+import HistoryPage from './components/HistoryPage';
+import ReportPage from './components/ReportPage';
+import { useLanguage, type TranslationKey, LocalizedContent } from './i18n';
+import MobileAppLock from './components/MobileAppLock';
+
+type Tab = 'ภาพรวม' | 'ปฏิทิน' | 'สมาชิก' | 'บิลรายเดือน' | 'ประวัติ' | 'รายงาน';
+
+type Member = {
+    id: string;
+    nickname: string;
+    surname: string;
+    notes: string | null;
+    amount: number;
+    dueDay: number;
+    active: boolean;
+};
+
+const nav: { label: Tab; icon: any }[] = [
+    { label: 'ภาพรวม', icon: LayoutDashboard },
+    { label: 'ปฏิทิน', icon: CalendarDays },
+    { label: 'สมาชิก', icon: Users },
+    { label: 'บิลรายเดือน', icon: ReceiptText },
+    { label: 'ประวัติ', icon: History },
+    { label: 'รายงาน', icon: ChartNoAxesCombined }
 ];
-const nav: {label:Tab;icon:any}[]=[{label:'ภาพรวม',icon:LayoutDashboard},{label:'ปฏิทิน',icon:CalendarDays},{label:'สมาชิก',icon:Users},{label:'ประวัติ',icon:History},{label:'รายงาน',icon:ChartNoAxesCombined}];
-export default function App(){
- const [tab,setTab]=useState<Tab>('ภาพรวม'); const [members,setMembers]=useState<Member[]>(demo); const [query,setQuery]=useState(''); const [month,setMonth]=useState(new Date()); const [showAdd,setShowAdd]=useState(false); const [name,setName]=useState(''); const [surname,setSurname]=useState(''); const [amount,setAmount]=useState(''); const [due,setDue]=useState(''); const [session,setSession]=useState<any>(null); const [email,setEmail]=useState(''); const [password,setPassword]=useState(''); const [authError,setAuthError]=useState(''); const [loading,setLoading]=useState(false);
- useEffect(()=>{ if(!supabase)return; supabase.auth.getSession().then(({data})=>setSession(data.session)); const {data:{subscription}}=supabase.auth.onAuthStateChange((_e,s)=>setSession(s)); return()=>subscription.unsubscribe(); },[]);
- const filtered=useMemo(()=>members.filter(m=>(m.nickname+' '+m.surname).toLowerCase().includes(query.toLowerCase())),[members,query]);
- const expected=members.filter(m=>m.active).reduce((s,m)=>s+m.amount,0); const paid=expected*.72; const outstanding=expected-paid;
- async function login(e:React.FormEvent){e.preventDefault(); if(!supabase){setAuthError('ยังไม่ได้ตั้งค่า Supabase — กำลังแสดงหน้าตัวอย่างเท่านั้น');return;} setLoading(true);setAuthError('');const {error}=await supabase.auth.signInWithPassword({email,password});if(error)setAuthError(error.message);setLoading(false);}
- async function logout(){await supabase?.auth.signOut();setSession(null)}
- function addMember(e:React.FormEvent){e.preventDefault();if(!name.trim()||!amount||!due)return;setMembers(p=>[...p,{id:crypto.randomUUID(),nickname:name.trim(),surname:surname.trim(),amount:Number(amount),dueDay:Number(due),active:true}]);setName('');setSurname('');setAmount('');setDue('');setShowAdd(false);}
- const monthTitle=month.toLocaleDateString('th-TH',{month:'long',year:'numeric'}); const days=new Date(month.getFullYear(),month.getMonth()+1,0).getDate(); const offset=(new Date(month.getFullYear(),month.getMonth(),1).getDay()+6)%7;
- const dueToday=members.filter(m=>m.active && Number(dueDateForMonth(month.getFullYear(),month.getMonth(),m.dueDay).slice(-2))===new Date(month.getFullYear(),month.getMonth(),Math.min(m.dueDay,days)).getDate());
- if(!session && supabase){return <main className="login-wrap"><form className="login-card" onSubmit={login}><div className="brand-mark">MI</div><p className="eyebrow">MONTHLY INCOME MANAGER</p><h1>ยินดีต้อนรับกลับ</h1><p className="muted">เข้าสู่ระบบผู้ดูแลเพื่อจัดการข้อมูลรายรับ</p><label>อีเมลผู้ดูแล<input type="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label><label>รหัสผ่าน<input type="password" value={password} onChange={e=>setPassword(e.target.value)} required/></label>{authError&&<p className="error">{authError}</p>}<button className="primary full" disabled={loading}>{loading?'กำลังเข้าสู่ระบบ…':'เข้าสู่ระบบ'}</button><small>ระบบนี้ไม่เปิดให้สมัครสมาชิกสาธารณะ</small></form></main>}
- return <div className="app-shell"><aside className="sidebar"><div className="brand"><div className="brand-mark">MI</div><div><b>Monthly Income</b><small>MANAGER</small></div></div><div className="side-label">เมนูหลัก</div><nav>{nav.map(({label,icon:Icon})=><button key={label} className={tab===label?'nav-item active':'nav-item'} onClick={()=>setTab(label)}><Icon size={18}/><span>{label}</span>{tab===label&&<i/>}</button>)}</nav><div className="sidebar-bottom"><div className="secure-note"><ShieldCheck size={17}/><span>พื้นที่ผู้ดูแล<br/><small>ข้อมูลถูกจัดเก็บอย่างปลอดภัย</small></span></div><button className="nav-item" onClick={logout}><LogOut size={18}/><span>ออกจากระบบ</span></button></div></aside>
- <main className="main"><header className="topbar"><button className="mobile-menu"><Menu/></button><div><span className="breadcrumb">Workspace</span><b>{tab}</b></div><div className="top-actions"><span className="today">{new Date().toLocaleDateString('th-TH',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><button className="icon-btn"><Bell size={18}/></button><div className="avatar">A</div></div></header>
- <div className="content"><section className="welcome-row"><div><p className="eyebrow">ภาพรวมการจัดเก็บรายรับ</p><h1>{tab==='ภาพรวม'?'สวัสดี, ผู้ดูแล 👋':tab}</h1><p className="muted">ติดตามยอดรับชำระและกำหนดชำระของสมาชิกได้ในที่เดียว</p></div><button className="primary" onClick={()=>setShowAdd(true)}><Plus size={17}/> เพิ่มสมาชิก</button></section>
- {tab==='ภาพรวม'&&<><div className="stat-grid"><Stat icon={Wallet} label="ยอดที่ควรได้รับ" value={money(expected)} hint="ยอดรวมค่าบริการสมาชิก" tone="blue"/><Stat icon={CircleCheck} label="รับชำระแล้ว" value={money(paid)} hint="ตัวเลขตัวอย่างสำหรับแสดงผล" tone="green"/><Stat icon={Clock3} label="ยอดคงเหลือ" value={money(outstanding)} hint="รอตรวจสอบสถานะการชำระ" tone="orange"/><Stat icon={Users} label="สมาชิกทั้งหมด" value={String(members.length)} hint="รายชื่อในข้อมูลตัวอย่าง" tone="purple"/></div><div className="dashboard-grid"><section className="panel chart-panel"><div className="panel-head"><div><h3>ภาพรวมรายรับ</h3><p>แนวโน้มการรับชำระรายเดือน</p></div><select defaultValue="6 เดือน"><option>6 เดือน</option><option>12 เดือน</option></select></div><div className="chart"><div className="y-labels"><span>฿15k</span><span>฿10k</span><span>฿5k</span><span>฿0</span></div><div className="chart-area"><div className="grid-lines"><i/><i/><i/><i/></div><div className="bars">{[42,61,52,78,66,88].map((h,i)=><div className="bar-col" key={i}><div className="bar" style={{height:`${h}%`}}/><small>{['ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'][i]}</small></div>)}</div></div></div><div className="chart-foot"><span><i className="dot blue-dot"/> ยอดรับชำระ</span><span className="muted">* กราฟตัวอย่าง ยังไม่ใช่ข้อมูลการเงินจริง</span></div></section><section className="panel"><div className="panel-head"><div><h3>กำหนดชำระใกล้ถึง</h3><p>สมาชิกที่ต้องติดตาม</p></div><button className="text-btn" onClick={()=>setTab('ปฏิทิน')}>ดูปฏิทิน <ArrowUpRight size={15}/></button></div><div className="due-list">{members.slice(0,4).map((m,i)=><div className="due-row" key={m.id}><div className="person-avatar">{m.nickname[0]}</div><div className="person-info"><b>{m.nickname} {m.surname}</b><small>ครบกำหนดวันที่ {m.dueDay}</small></div><strong>{money(m.amount)}</strong></div>)}</div></section></div><section className="panel member-panel"><div className="panel-head"><div><h3>สมาชิกทั้งหมด</h3><p>จัดการข้อมูลและค่าบริการรายบุคคล</p></div><button className="text-btn" onClick={()=>setTab('สมาชิก')}>ดูทั้งหมด <ArrowUpRight size={15}/></button></div><MemberTable rows={members.slice(0,4)}/></section></>}
- {tab==='สมาชิก'&&<section className="panel member-panel"><div className="panel-head"><div><h3>รายชื่อสมาชิก</h3><p>{members.length} รายชื่อ · ข้อมูลตัวอย่างในหน้าพัฒนา</p></div><div className="searchbox"><Search size={16}/><input placeholder="ค้นหาชื่อสมาชิก…" value={query} onChange={e=>setQuery(e.target.value)}/></div></div><MemberTable rows={filtered}/></section>}
- {tab==='ปฏิทิน'&&<section className="panel calendar-panel"><div className="panel-head"><div><h3>ปฏิทินกำหนดชำระ</h3><p>เลือกเดือนเพื่อตรวจสอบวันครบกำหนดของสมาชิก</p></div><div className="month-switch"><button onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()-1,1))}><ChevronLeft/></button><b>{monthTitle}</b><button onClick={()=>setMonth(new Date(month.getFullYear(),month.getMonth()+1,1))}><ChevronRight/></button></div></div><div className="calendar-grid">{['จ.','อ.','พ.','พฤ.','ศ.','ส.','อา.'].map(d=><b className="weekday" key={d}>{d}</b>)}{Array.from({length:offset},(_,i)=><div key={'e'+i}/ >)}{Array.from({length:days},(_,i)=>{const day=i+1;const people=members.filter(m=>m.active&&Number(dueDateForMonth(month.getFullYear(),month.getMonth(),m.dueDay).slice(-2))===day);return <div key={day} className={'calendar-day '+(people.length?'has-due':'')}><span>{day}</span>{people.slice(0,2).map(p=><small key={p.id}>{p.nickname} · {money(p.amount)}</small>)}</div>})}</div><p className="calendar-note"><i className="dot orange-dot"/> วันครบกำหนด · วันที่ 29–31 จะปรับเป็นวันสุดท้ายของเดือนโดยอัตโนมัติ</p></section>}
- {tab==='ประวัติ'&&<section className="empty-state panel"><History size={34}/><h3>ประวัติการรับชำระ</h3><p>ส่วนนี้จะเชื่อมกับรายการบิลและการรับชำระจริงในขั้นตอนถัดไป</p></section>}
- {tab==='รายงาน'&&<section className="empty-state panel"><ChartNoAxesCombined size={34}/><h3>รายงานรายรับ</h3><p>เตรียมเพิ่มรายงานรายเดือน ยอดค้างชำระ และส่งออก Excel / PDF</p></section>}
- <footer>Monthly Income Manager <span>· Development preview 0.1 · ข้อมูลบนหน้าจอนี้เป็นข้อมูลตัวอย่าง</span></footer></div></main>
- {showAdd&&<div className="modal-backdrop" onClick={()=>setShowAdd(false)}><form className="modal" onClick={e=>e.stopPropagation()} onSubmit={addMember}><div className="panel-head"><div><h3>เพิ่มสมาชิก</h3><p>กรอกข้อมูลเบื้องต้นเพื่อแสดงผลในรายการ</p></div><button type="button" className="close" onClick={()=>setShowAdd(false)}>×</button></div><label>ชื่อเล่น<input value={name} onChange={e=>setName(e.target.value)} required/></label><label>นามสกุล<input value={surname} onChange={e=>setSurname(e.target.value)}/></label><label>ค่าบริการรายเดือน (บาท)<input type="number" min="0" step="0.01" value={amount} onChange={e=>setAmount(e.target.value)} required/></label><label>วันครบกำหนด (1–31)<input type="number" min="1" max="31" value={due} onChange={e=>setDue(e.target.value)} required/></label><p className="hint">หากกำหนดวันที่ 29–31 ระบบจะใช้วันสุดท้ายของเดือนเมื่อเดือนนั้นไม่มีวันที่กำหนด</p><button className="primary full">บันทึกในตัวอย่าง</button></form></div>}
- </div>
+
+const navTranslationKeys: Record<Tab, TranslationKey> = {
+    'ภาพรวม': 'overview',
+    'ปฏิทิน': 'calendar',
+    'สมาชิก': 'members',
+    'บิลรายเดือน': 'billing',
+    'ประวัติ': 'history',
+    'รายงาน': 'reports'
+};
+
+function localDateString() {
+    const date = new Date();
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+
+    return `${year}-${month}-${day}`;
 }
-function Stat({icon:Icon,label,value,hint,tone}:{icon:any;label:string;value:string;hint:string;tone:string}){return <div className="stat-card"><div className={'stat-icon '+tone}><Icon size={19}/></div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div>}
-function MemberTable({rows}:{rows:Member[]}){return <div className="table-wrap"><table><thead><tr><th>สมาชิก</th><th>ค่าบริการ / เดือน</th><th>วันครบกำหนด</th><th>สถานะสมาชิก</th></tr></thead><tbody>{rows.map(m=><tr key={m.id}><td><div className="table-person"><div className="person-avatar">{m.nickname[0]}</div><b>{m.nickname} {m.surname}</b></div></td><td>{money(m.amount)}</td><td>วันที่ {m.dueDay}</td><td><span className="status active-status">ใช้งาน</span></td></tr>)}</tbody></table>{!rows.length&&<p className="muted no-results">ไม่พบสมาชิกที่ค้นหา</p>}</div>}
+
+export default function App() {
+    const { language, setLanguage, t } = useLanguage();
+
+    // ==============================
+    // STATE
+    // ==============================
+
+    const [tab, setTab] = useState<Tab>('ภาพรวม');
+    const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+    const [profileOpen, setProfileOpen] = useState(false);
+    const [quickPay, setQuickPay] = useState(false);
+    const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+        const saved = localStorage.getItem('monthly-income-theme');
+        return saved === 'dark' ? 'dark' : 'light';
+    });
+
+    useEffect(() => {
+        document.documentElement.dataset.theme = theme;
+        localStorage.setItem('monthly-income-theme', theme);
+    }, [theme]);
+
+    const [members, setMembers] = useState<Member[]>([]);
+    const [query, setQuery] = useState('');
+    const [month, setMonth] = useState(new Date());
+
+    type CalendarItem = {
+        id: string;
+        memberId: string;
+        nickname: string;
+        surname: string;
+        amount: number;
+        dueDate: string;
+    };
+
+    const [calendarItems, setCalendarItems] = useState<CalendarItem[]>([]);
+    const [calendarLoading, setCalendarLoading] = useState(false);
+    const [calendarError, setCalendarError] = useState('');
+
+    const [showAdd, setShowAdd] = useState(false);
+    const [showEdit, setShowEdit] = useState(false);
+    const [editingMember, setEditingMember] = useState<Member | null>(null);
+    const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+
+    const [name, setName] = useState('');
+    const [surname, setSurname] = useState('');
+    const [notes, setNotes] = useState('');
+    const [amount, setAmount] = useState('');
+    const [due, setDue] = useState('');
+
+    const [session, setSession] = useState<any>(null);
+
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [authError, setAuthError] = useState('');
+    const [authNotice, setAuthNotice] = useState('');
+    const [authMode, setAuthMode] = useState<'login' | 'signup' | 'reset'>('login');
+    const [confirmPassword, setConfirmPassword] = useState('');
+    const [loading, setLoading] = useState(false);
+
+    const [membersLoading, setMembersLoading] = useState(false);
+    const [membersError, setMembersError] = useState('');
+
+    const [memberSaving, setMemberSaving] = useState(false);
+    const [saveMode, setSaveMode] = useState<'add' | 'edit' | null>(null);
+    const [memberAction, setMemberAction] = useState<{
+        type: 'toggle' | 'delete';
+        member: Member;
+    } | null>(null);
+    const [memberError, setMemberError] = useState('');
+
+
+    // ==============================
+    // AUTHENTICATION
+    // ==============================
+
+    useEffect(() => {
+        if (!supabase) return;
+
+        supabase.auth.getSession().then(({ data, error }) => {
+            if (error) {
+                console.error('Get session error:', error);
+                return;
+            }
+
+            setSession(data.session);
+        });
+
+        const {
+            data: { subscription }
+        } = supabase.auth.onAuthStateChange((_event, newSession) => {
+            setSession(newSession);
+        });
+
+        return () => subscription.unsubscribe();
+    }, []);
+
+    async function login(e: React.FormEvent) {
+        e.preventDefault();
+
+        if (!supabase) {
+            setAuthError('ไม่พบการตั้งค่า Supabase');
+            return;
+        }
+
+        setLoading(true);
+        setAuthError('');
+
+        try {
+            const { error } = await supabase.auth.signInWithPassword({
+                email,
+                password
+            });
+
+            if (error) throw error;
+
+        } catch (error) {
+            setAuthError(
+                error instanceof Error
+                    ? error.message
+                    : 'ไม่สามารถเข้าสู่ระบบได้'
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function signup(e: React.FormEvent) {
+        e.preventDefault();
+        if (!supabase) { setAuthError('ไม่พบการตั้งค่า Supabase'); return; }
+        if (password.length < 8) { setAuthError('รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'); return; }
+        if (password !== confirmPassword) { setAuthError('รหัสผ่านทั้งสองช่องไม่ตรงกัน'); return; }
+        setLoading(true); setAuthError(''); setAuthNotice('');
+        try {
+            const { data, error } = await supabase.auth.signUp({
+                email: email.trim(),
+                password,
+                options: { emailRedirectTo: window.location.origin }
+            });
+            if (error) throw error;
+            if (data.session) {
+                setAuthNotice('สร้างบัญชีสำเร็จ กำลังเข้าสู่ระบบ');
+            } else {
+                setAuthNotice('สร้างบัญชีแล้ว กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ');
+            }
+        } catch (err) {
+            setAuthError(err instanceof Error ? err.message : 'ไม่สามารถสมัครสมาชิกได้');
+        } finally { setLoading(false); }
+    }
+
+    async function resetPassword(e: React.FormEvent) {
+        e.preventDefault();
+        if (!supabase) { setAuthError('ไม่พบการตั้งค่า Supabase'); return; }
+        if (!email.trim()) { setAuthError('กรุณากรอกอีเมลก่อน'); return; }
+        setLoading(true); setAuthError(''); setAuthNotice('');
+        try {
+            const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+                redirectTo: window.location.origin
+            });
+            if (error) throw error;
+            setAuthNotice('หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้');
+        } catch (err) {
+            setAuthError(err instanceof Error ? err.message : 'ไม่สามารถส่งลิงก์กู้คืนรหัสผ่านได้');
+        } finally { setLoading(false); }
+    }
+
+    async function logout() {
+        // Forgot PIN must return to a clean login screen on this device.
+        // Use local scope so other signed-in devices are not logged out.
+        if (supabase) {
+            const { error } = await supabase.auth.signOut({ scope: 'local' });
+            if (error) throw error;
+        }
+        setSession(null);
+        setMembers([]);
+        setEmail('');
+        setPassword('');
+        setConfirmPassword('');
+        setAuthMode('login');
+        setAuthError('');
+        setAuthNotice('');
+    }
+
+
+    // ==============================
+    // LOAD MEMBERS FROM SUPABASE
+    // ==============================
+
+    const loadMembers = useCallback(async () => {
+        if (!supabase || !session) return;
+
+        setMembersLoading(true);
+        setMembersError('');
+
+        try {
+            const today = localDateString();
+
+            // Load members
+            const {
+                data: memberRows,
+                error: memberLoadError
+            } = await supabase
+                .from('members')
+                .select('id, nickname, surname, notes, active')
+                .order('created_at', { ascending: false });
+
+            if (memberLoadError) throw memberLoadError;
+
+            // Load current billing settings
+            const {
+                data: billingRows,
+                error: billingError
+            } = await supabase
+                .from('member_billing_settings')
+                .select('member_id, monthly_amount, due_day, effective_from, effective_to')
+                .order('effective_from', { ascending: false });
+
+            if (billingError) throw billingError;
+
+            // Match billing settings with members
+            const billingByMember: Record<string, {
+                monthly_amount: number;
+                due_day: number;
+                effective_from: string;
+                effective_to: string | null;
+            }> = {};
+
+            for (const row of billingRows ?? []) {
+                const existing = billingByMember[row.member_id];
+
+                const isCurrent =
+                    row.effective_from <= today &&
+                    (!row.effective_to || row.effective_to >= today);
+
+                const existingIsCurrent = existing &&
+                    existing.effective_from <= today &&
+                    (!existing.effective_to || existing.effective_to >= today);
+
+                const isFuture = row.effective_from > today;
+                const existingIsFuture = existing && existing.effective_from > today;
+
+                const shouldReplace =
+                    !existing ||
+                    (isCurrent && !existingIsCurrent) ||
+                    (!isCurrent && !existingIsCurrent && (
+                        (isFuture && (!existingIsFuture ||
+                            row.effective_from < existing.effective_from)) ||
+                        (!isFuture && !existingIsFuture &&
+                            row.effective_from > existing.effective_from)
+                    ));
+
+                if (shouldReplace) {
+                    billingByMember[row.member_id] = {
+                        monthly_amount: Number(row.monthly_amount),
+                        due_day: Number(row.due_day),
+                        effective_from: row.effective_from,
+                        effective_to: row.effective_to
+                    };
+                }
+            }
+
+            const result: Member[] = (memberRows ?? []).map((row) => {
+                const billing = billingByMember[row.id];
+
+                return {
+                    id: row.id,
+                    nickname: row.nickname,
+                    surname: row.surname,
+                    notes: row.notes,
+                    amount: billing?.monthly_amount ?? 0,
+                    dueDay: billing?.due_day ?? 1,
+                    active: row.active
+                };
+            });
+
+            setMembers(result);
+
+        } catch (error) {
+            console.error('Load members error:', error);
+
+            setMembersError(
+                error instanceof Error
+                    ? error.message
+                    : 'ไม่สามารถโหลดข้อมูลสมาชิกได้'
+            );
+
+        } finally {
+            setMembersLoading(false);
+        }
+    }, [session]);
+
+
+    // Load members after login
+    useEffect(() => {
+        if (session) {
+            void loadMembers();
+        } else {
+            setMembers([]);
+        }
+    }, [session, loadMembers]);
+
+    // Automatically ensure bills for the current month after login
+useEffect(() => {
+    if (!supabase || !session) return;
+
+    let cancelled = false;
+
+    async function ensureMonthlyBills() {
+        const today = new Date();
+
+        const monthStart = [
+            today.getFullYear(),
+            String(today.getMonth() + 1).padStart(2, '0'),
+            '01'
+        ].join('-');
+
+        const { error } = await supabase!.rpc(
+            'ensure_monthly_bills',
+            { p_billing_month: monthStart }
+        );
+
+        if (error) {
+            console.error('Automatic bill creation error:', error);
+            return;
+        }
+
+        if (!cancelled) {
+            await loadMembers();
+        }
+    }
+
+    void ensureMonthlyBills();
+
+    return () => {
+        cancelled = true;
+    };
+}, [session, loadMembers]);
+
+// ==============================
+// LOAD CALENDAR DATA
+// Show actual monthly bills only
+
+useEffect(() => {
+    if (!supabase || !session) {
+        setCalendarItems([]);
+        setCalendarLoading(false);
+        return;
+    }
+
+    let cancelled = false;
+
+    async function loadCalendar() {
+        if (!supabase) return;
+
+        setCalendarLoading(true);
+        setCalendarError('');
+
+        try {
+            const year = month.getFullYear();
+            const monthIndex = month.getMonth();
+
+            const monthStart =
+                `${year}-${String(monthIndex + 1).padStart(2, '0')}-01`;
+
+            // Fetch actual bills for the selected billing month
+            const { data: billRows, error: billError } = await supabase
+                .from('monthly_bills')
+                .select('id, member_id, amount_due, due_date')
+                .eq('billing_month', monthStart)
+                .order('due_date', { ascending: true });
+
+            if (billError) throw billError;
+
+            const bills = billRows ?? [];
+
+            if (bills.length === 0) {
+                if (!cancelled) {
+                    setCalendarItems([]);
+                }
+                return;
+            }
+
+            // Fetch member names belonging to actual bills only
+            const memberIds = [
+                ...new Set(bills.map(bill => bill.member_id))
+            ];
+
+            const { data: memberRows, error: memberError } = await supabase
+                .from('members')
+                .select('id, nickname, surname')
+                .in('id', memberIds);
+
+            if (memberError) throw memberError;
+
+            const memberMap = new Map(
+                (memberRows ?? []).map(member => [
+                    member.id,
+                    {
+                        nickname: member.nickname,
+                        surname: member.surname
+                    }
+                ])
+            );
+
+            const result: CalendarItem[] = bills.map(bill => {
+                const member = memberMap.get(bill.member_id);
+
+                return {
+                    id: bill.id,
+                    memberId: bill.member_id,
+                    nickname: member?.nickname ?? 'ไม่พบชื่อสมาชิก',
+                    surname: member?.surname ?? '',
+                    amount: Number(bill.amount_due),
+                    dueDate: bill.due_date
+                };
+            });
+
+            if (!cancelled) {
+                setCalendarItems(result);
+            }
+
+        } catch (error) {
+            console.error('Load calendar error:', error);
+
+            if (!cancelled) {
+                setCalendarError(
+                    error instanceof Error
+                        ? error.message
+                        : 'ไม่สามารถโหลดข้อมูลปฏิทินได้'
+                );
+            }
+
+        } finally {
+            if (!cancelled) {
+                setCalendarLoading(false);
+            }
+        }
+    }
+
+    void loadCalendar();
+
+    return () => {
+        cancelled = true;
+    };
+}, [session, month, members]);
+
+
+// ADD MEMBER
+    // ==============================
+
+        function addMember(e: React.FormEvent) {
+        e.preventDefault();
+
+        if (!supabase) {
+            setMemberError('ไม่พบการเชื่อมต่อฐานข้อมูล');
+            return;
+        }
+
+        if (!name.trim() || !amount || !due) return;
+
+        const monthlyAmount = Number(amount);
+        const dueDay = Number(due);
+
+        if (!Number.isFinite(monthlyAmount) || monthlyAmount < 0) {
+            setMemberError('กรุณาระบุค่าบริการให้ถูกต้อง');
+            return;
+        }
+
+        if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
+            setMemberError('วันครบกำหนดต้องอยู่ระหว่าง 1–31');
+            return;
+        }
+
+        setMemberError('');
+        setSaveMode('add');
+    }
+
+
+
+    // ==============================
+    // MEMBER MANAGEMENT
+    // ==============================
+
+    function openEditMember(member: Member) {
+        setEditingMember(member);
+        setName(member.nickname);
+        setSurname(member.surname);
+        setNotes(member.notes ?? '');
+        setAmount(String(member.amount));
+        setDue(String(member.dueDay));
+        setMemberError('');
+        setShowEdit(true);
+    }
+
+    function saveMemberChanges(e: React.FormEvent) {
+        e.preventDefault();
+
+        if (!supabase || !editingMember) return;
+
+        const monthlyAmount = Number(amount);
+        const dueDay = Number(due);
+
+        if (!name.trim()) {
+            setMemberError('กรุณาระบุชื่อเล่น');
+            return;
+        }
+
+        if (!Number.isFinite(monthlyAmount) || monthlyAmount < 0) {
+            setMemberError('กรุณาระบุค่าบริการให้ถูกต้อง');
+            return;
+        }
+
+        if (!Number.isInteger(dueDay) || dueDay < 1 || dueDay > 31) {
+            setMemberError('วันครบกำหนดต้องอยู่ระหว่าง 1–31');
+            return;
+        }
+
+        setMemberError('');
+        setSaveMode('edit');
+    }
+
+
+async function confirmSaveMember() {
+    if (!supabase || !saveMode) return;
+    if (saveMode === 'edit' && !editingMember) return;
+
+    const monthlyAmount = Number(amount);
+    const dueDay = Number(due);
+
+    setMemberSaving(true);
+    setMemberError('');
+
+    try {
+        if (saveMode === 'add') {
+            const today = localDateString();
+            const [year, month] = today.split('-').map(Number);
+            const nextMonth = new Date(year, month, 1);
+
+            const effectiveFrom = [
+                nextMonth.getFullYear(),
+                String(nextMonth.getMonth() + 1).padStart(2, '0'),
+                '01'
+            ].join('-');
+
+            const { data: memberId, error } = await supabase.rpc(
+                'create_member_with_billing',
+                {
+                    p_nickname: name.trim(),
+                    p_surname: surname.trim(),
+                    p_notes: notes.trim(),
+                    p_monthly_amount: monthlyAmount,
+                    p_due_day: dueDay,
+                    p_effective_from: effectiveFrom
+                }
+            );
+
+            if (error) throw error;
+            if (!memberId) throw new Error('ไม่พบรหัสสมาชิก');
+
+            const { error: billError } = await supabase.rpc(
+                'create_monthly_bill',
+                {
+                    p_member_id: memberId,
+                    p_billing_month: effectiveFrom
+                }
+            );
+
+            if (billError) throw billError;
+
+            setShowAdd(false);
+
+        } else {
+            const { error } = await supabase.rpc(
+                'update_member_with_billing',
+                {
+                    p_member_id: editingMember!.id,
+                    p_nickname: name.trim(),
+                    p_surname: surname.trim(),
+                    p_notes: notes.trim(),
+                    p_monthly_amount: monthlyAmount,
+                    p_due_day: dueDay,
+                    p_effective_from: localDateString()
+                }
+            );
+
+            if (error) throw error;
+
+            setShowEdit(false);
+            setEditingMember(null);
+        }
+
+        await loadMembers();
+
+        if (saveMode === 'edit' && editingMember) {
+            setSelectedMember({
+                ...editingMember,
+                nickname: name.trim(),
+                surname: surname.trim(),
+                notes: notes.trim() || null,
+                amount: monthlyAmount,
+                dueDay
+            });
+        }
+
+        setName('');
+        setSurname('');
+        setNotes('');
+        setAmount('');
+        setDue('');
+        setSaveMode(null);
+
+    } catch (error) {
+        console.error('Save member error:', error);
+
+        setMemberError(
+            error instanceof Error
+                ? error.message
+                : 'ไม่สามารถบันทึกข้อมูลสมาชิกได้'
+        );
+    } finally {
+        setMemberSaving(false);
+    }
+}
+
+
+    function toggleMemberActive(member: Member) {
+        setMemberError('');
+        setMemberAction({ type: 'toggle', member });
+    }
+
+    function deleteMember(member: Member) {
+        setMemberError('');
+        setMemberAction({ type: 'delete', member });
+    }
+
+    async function confirmMemberAction() {
+        if (!supabase || !memberAction) return;
+
+        const { type, member } = memberAction;
+
+        setMemberSaving(true);
+        setMemberError('');
+
+        try {
+            if (type === 'toggle') {
+                const { error } = await supabase.rpc(
+                    'set_member_active',
+                    {
+                        p_member_id: member.id,
+                        p_active: !member.active
+                    }
+                );
+
+                if (error) throw error;
+            } else {
+                const { error } = await supabase.rpc(
+                    'delete_member_permanently',
+                    {
+                        p_member_id: member.id
+                    }
+                );
+
+                if (error) throw error;
+            }
+
+            if (type === 'toggle') {
+                setSelectedMember({
+                    ...member,
+                    active: !member.active
+                });
+            } else {
+                setSelectedMember(null);
+            }
+
+            await loadMembers();
+            setMemberAction(null);
+
+        } catch (error) {
+            console.error('Member action error:', error);
+
+            const message =
+                typeof error === 'object' &&
+                error !== null &&
+                'message' in error
+                    ? String(error.message)
+                    : 'ไม่สามารถดำเนินการได้';
+
+            setMemberError(message);
+        } finally {
+            setMemberSaving(false);
+        }
+    }
+
+    // ==============================
+    // FILTER AND SUMMARY
+    // ==============================
+
+    const filtered = useMemo(() => {
+        return members.filter((m) =>
+            (m.nickname + ' ' + m.surname)
+                .toLowerCase()
+                .includes(query.toLowerCase())
+        );
+    }, [members, query]);
+
+    const dashboardActiveMembers = members.filter((m) => m.active);
+    const monthlyServiceTotal = dashboardActiveMembers.reduce(
+        (sum, m) => sum + m.amount,
+        0
+    );
+
+
+    // ==============================
+    // CALENDAR
+    // ==============================
+
+    const monthTitle = month.toLocaleDateString(language === 'th' ? 'th-TH' : 'en-US', {
+        month: 'long',
+        year: 'numeric'
+    });
+
+    const days = new Date(
+        month.getFullYear(),
+        month.getMonth() + 1,
+        0
+    ).getDate();
+
+    const offset = (
+        new Date(
+            month.getFullYear(),
+            month.getMonth(),
+            1
+        ).getDay() + 6
+    ) % 7;
+
+
+    // ==============================
+    // LOGIN SCREEN
+    // ==============================
+
+    if (!session && supabase) {
+        const submitAuth = authMode === 'signup' ? signup : authMode === 'reset' ? resetPassword : login;
+        return (
+            <LocalizedContent><main className="login-wrap">
+                <form className="login-card" onSubmit={submitAuth}>
+                    <div className="login-language-switch" role="group" aria-label="Select language">
+                        <button
+                            type="button"
+                            className={language === 'th' ? 'active' : ''}
+                            aria-pressed={language === 'th'}
+                            onClick={() => setLanguage('th')}
+                        >ไทย</button>
+                        <span>|</span>
+                        <button
+                            type="button"
+                            className={language === 'en' ? 'active' : ''}
+                            aria-pressed={language === 'en'}
+                            onClick={() => setLanguage('en')}
+                        >English</button>
+                    </div>
+                    <div className="brand-mark login-brand-image">
+                        <img src="/brand/monthly-income-manager-icon.png" alt="CHENAXO Mascot" />
+                    </div>
+                    <p className="eyebrow">MONTHLY INCOME MANAGER</p>
+                    <h1>{authMode === 'signup' ? t('authSignupTitle') : authMode === 'reset' ? t('authResetTitle') : t('authWelcome')}</h1>
+                    <p className="muted">
+                        {authMode === 'signup' ? t('authSignupDescription') : authMode === 'reset' ? t('authResetDescription') : t('authWelcomeDescription')}
+                    </p>
+                    <label>{t('authEmail')}
+                        <input
+                            type="email"
+                            inputMode="email"
+                            enterKeyHint={authMode === 'reset' ? 'go' : 'next'}
+                            autoCapitalize="none"
+                            autoCorrect="off"
+                            spellCheck={false}
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            autoComplete={authMode === 'login' ? 'off' : 'email'}
+                            required
+                        />
+                    </label>
+                     {authMode !== 'reset' && <label>{t('authPassword')}
+                        <input
+                            type="password"
+                            enterKeyHint="go"
+                            value={password}
+                            onChange={(e) => setPassword(e.target.value)}
+                            autoComplete={authMode === 'signup' ? 'new-password' : 'off'}
+                            minLength={authMode === 'signup' ? 8 : undefined}
+                            required
+                        />
+                    </label>}
+                     {authMode === 'signup' && <label>{t('authConfirmPassword')}
+                        <input
+                            type="password"
+                            enterKeyHint="go"
+                            value={confirmPassword}
+                            onChange={(e) => setConfirmPassword(e.target.value)}
+                            autoComplete="new-password"
+                            minLength={8}
+                            required
+                        />
+                    </label>}
+                    {authError && <p className="error">{authError}</p>}
+                    {authNotice && <p className="auth-notice" role="status">{authNotice}</p>}
+                    <button className="primary full" disabled={loading}>
+                         {loading ? t('authProcessing') : authMode === 'signup' ? t('authSignup') : authMode === 'reset' ? t('authSendReset') : t('authLogin')}
+                    </button>
+                    <div className="auth-links">
+                        {authMode === 'login' && <>
+                            <button type="button" onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthNotice(''); }}>{t('authCreateAccount')}</button>
+                            <button type="button" onClick={() => { setAuthMode('reset'); setAuthError(''); setAuthNotice(''); }}>{t('authForgotPassword')}</button>
+                        </>}
+                        {authMode !== 'login' && <button type="button" onClick={() => { setAuthMode('login'); setAuthError(''); setAuthNotice(''); }}>{t('authBackToLogin')}</button>}
+                    </div>
+                 </form>
+            </main></LocalizedContent>
+        );
+    }
+
+    // ==============================
+    // MAIN APPLICATION
+    // ==============================
+
+    return (
+        <MobileAppLock userId={session.user.id} onLogout={logout}>
+        <LocalizedContent><div className="app-shell">
+
+            {/* SIDEBAR */}
+
+            {mobileMenuOpen && (
+                <button
+                    className="mobile-menu-backdrop"
+                    type="button"
+                    aria-label="ปิดเมนู"
+                    onClick={() => setMobileMenuOpen(false)}
+                />
+            )}
+
+            <aside id="app-sidebar" className={`sidebar${mobileMenuOpen ? ' is-open' : ''}`}>
+
+                <div className="brand">
+                    <div className="brand-mark sidebar-brand-image">
+                        <img
+                            src="/brand/monthly-income-manager-icon.png"
+                            alt="CHENAXO Mascot"
+                        />
+                    </div>
+
+                    <div>
+                        <b>Monthly Income</b>
+                        <small>MANAGER</small>
+                    </div>
+                </div>
+
+                <div className="side-label">{t('mainMenu')}</div>
+
+                <nav>
+                    {nav.map(({ label, icon: Icon }) => (
+                        <button
+                            key={label}
+                            className={
+                                tab === label
+                                    ? 'nav-item active'
+                                    : 'nav-item'
+                            }
+                            onClick={() => {
+                                setTab(label);
+                                // Close the drawer after navigation on touch devices.
+                                setMobileMenuOpen(false);
+                            }}
+                        >
+                            <Icon size={18} />
+                            <span>{t(navTranslationKeys[label])}</span>
+                            {tab === label && <i />}
+                        </button>
+                    ))}
+                </nav>
+
+                <div className="sidebar-bottom">
+                    <button className="nav-item" onClick={() => {
+                        setMobileMenuOpen(false);
+                        logout();
+                    }}>
+                        <LogOut size={18} />
+                        <span>{t('logout')}</span>
+                    </button>
+
+                </div>
+            </aside>
+
+
+            {/* MAIN CONTENT */}
+
+            <main className="main">
+
+                {/* TOPBAR */}
+
+                <header className="topbar">
+
+                    <button
+                        className="mobile-menu"
+                        type="button"
+                        onClick={() => setMobileMenuOpen(open => !open)}
+                        aria-label={mobileMenuOpen ? 'ปิดเมนู' : 'เปิดเมนู'}
+                        aria-expanded={mobileMenuOpen}
+                        aria-controls="app-sidebar"
+                    >
+                        <Menu />
+                    </button>
+
+                    <div>
+                        <span className="breadcrumb">Workspace</span>
+                        <b>{t(navTranslationKeys[tab])}</b>
+                    </div>
+
+                    <div className="top-actions">
+
+                        <button
+                            className="icon-btn theme-toggle"
+                            type="button"
+                            onClick={() => setTheme(current =>
+                                current === 'light' ? 'dark' : 'light'
+                            )}
+                            title={theme === 'light' ? 'เปิดโหมดกลางคืน' : 'เปิดโหมดสว่าง'}
+                            aria-label={theme === 'light' ? 'เปิดโหมดกลางคืน' : 'เปิดโหมดสว่าง'}
+                        >
+                            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+                        </button>
+
+                        <div className="language-switch" role="group" aria-label="Language">
+                            <button
+                                type="button"
+                                className={language === 'th' ? 'active' : ''}
+                                onClick={() => setLanguage('th')}
+                                aria-pressed={language === 'th'}
+                            >TH</button>
+                            <button
+                                type="button"
+                                className={language === 'en' ? 'active' : ''}
+                                onClick={() => setLanguage('en')}
+                                aria-pressed={language === 'en'}
+                            >EN</button>
+                        </div>
+
+
+                        <span className="today">
+                            {new Date().toLocaleDateString(language === 'th' ? 'th-TH' : 'en-US', {
+                                weekday: 'short',
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric'
+                            })}
+                        </span>
+<div className="profile-menu-container">
+                            <button
+                                type="button"
+                                className="avatar profile-trigger"
+                                onClick={() => setProfileOpen(open => !open)}
+                                aria-label="ดูโปรไฟล์ของฉัน"
+                                aria-expanded={profileOpen}
+                                aria-haspopup="dialog"
+                                title="โปรไฟล์ของฉัน"
+                            >
+                                {(session?.user?.user_metadata?.full_name || session?.user?.user_metadata?.name || session?.user?.email || 'U').toString().trim().charAt(0).toUpperCase()}
+                            </button>
+                            {profileOpen && (
+                                <>
+                                    <button
+                                        type="button"
+                                        className="profile-popover-backdrop"
+                                        aria-label="ปิดโปรไฟล์"
+                                        onClick={() => setProfileOpen(false)}
+                                    />
+                                    <section className="profile-popover" role="dialog" aria-label="โปรไฟล์ของฉัน">
+                                        <div className="profile-popover-header">
+                                            <div>
+                                                <strong>โปรไฟล์ของฉัน</strong>
+                                                <small>ข้อมูลบัญชีที่กำลังใช้งาน</small>
+                                            </div>
+                                            <button type="button" className="profile-close" onClick={() => setProfileOpen(false)} aria-label="ปิด">
+                                                <X size={17} />
+                                            </button>
+                                        </div>
+                                        <div className="profile-info-row">
+                                            <UserRound size={17} />
+                                            <div>
+                                                <small>ชื่อผู้ใช้</small>
+                                                <strong>{session?.user?.user_metadata?.full_name || session?.user?.user_metadata?.name || session?.user?.user_metadata?.display_name || session?.user?.email?.split('@')[0] || '—'}</strong>
+                                            </div>
+                                        </div>
+                                        <div className="profile-info-row">
+                                            <Mail size={17} />
+                                            <div>
+                                                <small>อีเมลที่เข้าสู่ระบบ</small>
+                                                <strong className="profile-email">{session?.user?.email || 'ไม่พบอีเมล'}</strong>
+                                            </div>
+                                        </div>
+                                    </section>
+                                </>
+                            )}
+                        </div>
+
+                    </div>
+                </header>
+
+
+                <div className="content">
+
+                    {/* WELCOME */}
+
+                    <section className="welcome-row">
+
+                        <div>
+                            <p className="eyebrow">
+                                ภาพรวมการจัดเก็บรายรับ
+                            </p>
+
+                            {tab !== 'ภาพรวม' && <h1>{tab}</h1>}
+                        </div>
+
+                        {tab === 'สมาชิก' && (
+                    <button
+                        className="primary"
+                        onClick={() => {
+                            setMemberError('');
+                            setShowAdd(true);
+                        }}
+                    >
+                        <Plus size={17} />
+                            เพิ่มสมาชิก
+                        </button>
+                    )}
+
+                    </section>
+
+
+                    {/* DASHBOARD */}
+
+                    {tab === 'ภาพรวม' && (
+                        <DashboardPage
+                            members={members}
+                            membersLoading={membersLoading}
+                            onQuickPay={() => {
+                                setQuickPay(true);
+                                setTab('บิลรายเดือน');
+                            }}
+                            onViewMembers={() => setTab('สมาชิก')}
+                        />
+                    )}
+
+
+                    {/* MEMBERS */}
+
+                    {tab === 'สมาชิก' && (
+                        selectedMember ? (
+                            <MemberDetailPage
+                                member={selectedMember}
+                                onBack={() => setSelectedMember(null)}
+                                onEdit={openEditMember}
+                                onToggleActive={toggleMemberActive}
+                                onDelete={deleteMember}
+                            />
+                        ) : (
+                            <section className="panel member-panel">
+
+                                <div className="panel-head">
+                                    <div>
+                                        <h3>รายชื่อสมาชิก</h3>
+                                        <p>
+                                            {members.length} รายชื่อ · ข้อมูลจากฐานข้อมูล
+                                        </p>
+                                    </div>
+
+                                    <div className="searchbox">
+                                        <Search size={16} />
+                                        <input
+                                            placeholder="ค้นหาชื่อสมาชิก…"
+                                            value={query}
+                                            onChange={(e) => setQuery(e.target.value)}
+                                        />
+                                    </div>
+                                </div>
+
+                                {membersError && (
+                                    <p className="error">{membersError}</p>
+                                )}
+
+                                {membersLoading ? (
+                                    <p className="muted">กำลังโหลดข้อมูลสมาชิก...</p>
+                                ) : (
+                                    <MemberTable
+                                        rows={filtered}
+                                        onView={setSelectedMember}
+                                    />
+                                )}
+                            </section>
+                        )
+                    )}
+
+
+                    {/* CALENDAR */}
+
+                    {tab === 'ปฏิทิน' && (
+                        <section className="panel calendar-panel">
+
+                            <div className="panel-head">
+
+                                <div>
+                                    <h3>ปฏิทินกำหนดชำระ</h3>
+                                    <p>เลือกเดือนเพื่อตรวจสอบวันครบกำหนดของสมาชิก</p>
+                                </div>
+
+                                <div className="month-switch">
+
+                                    <button
+                                        onClick={() => setMonth(
+                                            new Date(
+                                                month.getFullYear(),
+                                                month.getMonth() - 1,
+                                                1
+                                            )
+                                        )}
+                                    >
+                                        <ChevronLeft />
+                                    </button>
+
+                                    <b>{monthTitle}</b>
+
+                                    <button
+                                        onClick={() => setMonth(
+                                            new Date(
+                                                month.getFullYear(),
+                                                month.getMonth() + 1,
+                                                1
+                                            )
+                                        )}
+                                    >
+                                        <ChevronRight />
+                                    </button>
+
+                                </div>
+
+                            </div>
+
+                            {calendarLoading && (
+                                <p className="muted">กำลังโหลดข้อมูลปฏิทิน...</p>
+                            )}
+
+                            {calendarError && (
+                                <p className="error">{calendarError}</p>
+                            )}
+
+                            <div className="calendar-grid">
+
+                                {['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'].map((d) => (
+                                    <b className="weekday" key={d}>{d}</b>
+                                ))}
+
+                                {Array.from({ length: offset }, (_, i) => (
+                                    <div key={'e' + i} />
+                                ))}
+
+                                {Array.from({ length: days }, (_, i) => {
+
+                                    const day = i + 1;
+
+                                    const people = calendarItems.filter((item) => {
+                                        return Number(item.dueDate.slice(-2)) === day;
+                                    });
+
+                                    return (
+                                        <div
+                                            key={day}
+                                            className={
+                                                'calendar-day ' +
+                                                (people.length ? 'has-due' : '')
+                                            }
+                                        >
+
+                                            <span>{day}</span>
+
+                                            {people.slice(0, 2).map((p) => (
+    <small key={p.id}>
+        <button
+            type="button"
+            className="calendar-member-link"
+            aria-label={`เปิดรายละเอียดสมาชิก ${p.nickname} ${p.surname}`}
+            onClick={() => {
+                const member = members.find((item) => item.id === p.memberId);
+
+                if (!member) {
+                    console.error('ไม่พบสมาชิกสำหรับ calendar item:', p.memberId);
+                    return;
+                }
+
+                setSelectedMember(member);
+                setQuery('');
+                setTab('สมาชิก');
+            }}
+        >
+            <span data-no-translate="true">{p.nickname}</span>
+        </button>
+        {' · '}{money(p.amount)}
+    </small>
+))}
+
+                                            {people.length > 2 && (
+                                                <small>และอีก {people.length - 2} รายการ</small>
+                                            )}
+
+                                        </div>
+                                    );
+                                })}
+
+                            </div>
+
+                            <p className="calendar-note">
+                                <i className="dot orange-dot" />
+                                วันครบกำหนด · วันที่ 29–31 จะปรับเป็นวันสุดท้ายของเดือนโดยอัตโนมัติ
+                            </p>
+
+                        </section>
+                    )}
+
+                    {/* BILLING */}
+
+                    {tab === 'บิลรายเดือน' && (
+                        <BillingPage
+                            quickPay={quickPay}
+                            onQuickPayHandled={() => setQuickPay(false)}
+                        />
+                    )}
+
+                    {/* HISTORY */}
+                    {tab === 'ประวัติ' && (
+                        <HistoryPage />
+                    )}
+
+                    {/* REPORTS */}
+
+                    {tab === 'รายงาน' && <ReportPage />}
+
+
+                    <footer>
+                        Monthly Income Manager
+                        <span>
+                            · Development preview 0.1 · ข้อมูลสมาชิกเชื่อมต่อฐานข้อมูล
+                        </span>
+                    </footer>
+
+                </div>
+            </main>
+
+
+
+            {/* ADD MEMBER MODAL */}
+
+            {showAdd && (
+                <div className="modal-backdrop">
+                    <form
+                        className="modal"
+                        onClick={(e) => e.stopPropagation()}
+                        onSubmit={addMember}
+                    >
+                        <div className="panel-head">
+                            <div>
+                                <h3>เพิ่มสมาชิก</h3>
+                                <p>กรอกข้อมูลสมาชิกและค่าบริการรายเดือน</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="close"
+                                disabled={memberSaving}
+                                onClick={() => setShowAdd(false)}
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <label>
+                            ชื่อเล่น
+                            <input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            นามสกุล
+                            <input
+                                value={surname}
+                                onChange={(e) => setSurname(e.target.value)}
+                            />
+                        </label>
+
+                        <label>
+                            หมายเหตุ (ไม่บังคับ)
+                            <textarea
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                                placeholder="รายละเอียดเพิ่มเติมเกี่ยวกับสมาชิก"
+                                rows={3}
+                            />
+                        </label>
+
+                        <label>
+                            ค่าบริการรายเดือน (บาท)
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={amount}
+                                onChange={(e) => setAmount(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            วันครบกำหนด (1–31)
+                            <input
+                                type="number"
+                                min="1"
+                                max="31"
+                                step="1"
+                                value={due}
+                                onChange={(e) => setDue(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <p className="hint">
+                            หากกำหนดวันที่ 29–31 ระบบจะใช้วันสุดท้ายของเดือนเมื่อเดือนนั้นไม่มีวันที่กำหนด
+                        </p>
+
+                        {memberError && (
+                            <p className="error">{memberError}</p>
+                        )}
+
+                        <button
+                            className="primary full"
+                            disabled={memberSaving}
+                        >
+                            {memberSaving ? 'กำลังบันทึก...' : 'บันทึกสมาชิก'}
+                        </button>
+                    </form>
+                </div>
+            )}
+
+            {/* EDIT MEMBER MODAL */}
+
+            {showEdit && editingMember && (
+                <div className="modal-backdrop">
+                    <form
+                        className="modal"
+                        onClick={(e) => e.stopPropagation()}
+                        onSubmit={saveMemberChanges}
+                    >
+                        <div className="panel-head">
+                            <div>
+                                <h3>แก้ไขข้อมูลสมาชิก</h3>
+                                <p>แก้ไขข้อมูลส่วนตัวและค่าบริการ</p>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="close"
+                                disabled={memberSaving}
+                                onClick={() => {
+                                    setShowEdit(false);
+                                    setEditingMember(null);
+                                }}
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <label>
+                            ชื่อเล่น
+                            <input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            นามสกุล
+                            <input
+                                value={surname}
+                                onChange={(e) => setSurname(e.target.value)}
+                            />
+                        </label>
+
+                        <label>
+                            หมายเหตุ (ไม่บังคับ)
+                            <textarea
+                                value={notes}
+                                onChange={(e) => setNotes(e.target.value)}
+                                placeholder="รายละเอียดเพิ่มเติมเกี่ยวกับสมาชิก"
+                                rows={3}
+                            />
+                        </label>
+
+                        <label>
+                            ค่าบริการรายเดือน (บาท)
+                            <input
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={amount}
+                                onChange={(e) => setAmount(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <label>
+                            วันครบกำหนด (1–31)
+                            <input
+                                type="number"
+                                min="1"
+                                max="31"
+                                step="1"
+                                value={due}
+                                onChange={(e) => setDue(e.target.value)}
+                                required
+                            />
+                        </label>
+
+                        <p className="hint">
+                            หากเปลี่ยนค่าบริการหรือวันครบกำหนด จะเริ่มใช้ตั้งแต่วันที่แก้ไข โดยไม่เปลี่ยนประวัติบิลเดิม
+                        </p>
+
+                        {memberError && (
+                            <p className="error">{memberError}</p>
+                        )}
+
+                        <button
+                            className="primary full"
+                            disabled={memberSaving}
+                        >
+                            {memberSaving ? 'กำลังบันทึก...' : 'บันทึกการแก้ไข'}
+                        </button>
+                    </form>
+                </div>
+            )}
+
+                        {/* SAVE CONFIRMATION MODAL */}
+            {saveMode && (
+                <div className="modal-backdrop">
+                    <div className="modal">
+                        <div className="panel-head">
+                            <div>
+                                <h3>
+                                    {saveMode === 'add'
+                                        ? 'ยืนยันการเพิ่มสมาชิก'
+                                        : 'ยืนยันการแก้ไขข้อมูล'}
+                                </h3>
+                                <p>กรุณาตรวจสอบข้อมูลก่อนบันทึก</p>
+                            </div>
+                        </div>
+
+                        <div className="confirm-details">
+                            <p>ชื่อสมาชิก: <strong>{name} {surname}</strong></p>
+                            <p>หมายเหตุ: <strong>{notes || '-'}</strong></p>
+                            <p>ค่าบริการ: <strong>{money(Number(amount))} บาท/เดือน</strong></p>
+                            <p>{language === 'th' ? <>วันครบกำหนด: <strong>วันที่ {due}</strong></> : <>Due date: <strong>Day {due}</strong></>}</p>
+                        </div>
+
+                        <div className="modal-actions">
+                            <button
+                                type="button"
+                                className="secondary"
+                                disabled={memberSaving}
+                                onClick={() => setSaveMode(null)}
+                            >
+                                ยกเลิก
+                            </button>
+
+                            <button
+                                type="button"
+                                className="primary"
+                                disabled={memberSaving}
+                                onClick={confirmSaveMember}
+                            >
+                                {memberSaving ? 'กำลังบันทึก...' : 'ยืนยันบันทึก'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* MEMBER ACTION CONFIRMATION */}
+            {memberAction && (
+                <div className="modal-backdrop">
+                    <div className="modal member-action-modal">
+                        <div className="panel-head">
+                            <div>
+                                <h3>
+                                    {memberAction.type === 'delete'
+                                        ? 'ยืนยันการลบสมาชิก'
+                                        : memberAction.member.active
+                                            ? 'ยืนยันปิดใช้งานสมาชิก'
+                                            : 'ยืนยันเปิดใช้งานสมาชิก'}
+                                </h3>
+
+                                <p>
+                                    {memberAction.type === 'delete'
+                                        ? 'การลบไม่สามารถย้อนกลับได้'
+                                        : 'กรุณาตรวจสอบก่อนยืนยัน'}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div className="confirm-details">
+                            <p>
+                                สมาชิก:
+                                <strong>
+                                    <span data-no-translate="true">{memberAction.member.nickname} {memberAction.member.surname}</span>
+                                </strong>
+                            </p>
+
+                            {memberAction.type === 'delete' ? (
+                                <p>
+                                    ระบบจะไม่อนุญาตให้ลบสมาชิกที่มีประวัติบิล
+                                    เพื่อรักษาข้อมูลย้อนหลัง
+                                </p>
+                            ) : (
+                                <p>
+                                    สถานะใหม่:
+                                    <strong>
+                                        {memberAction.member.active
+                                            ? ' ปิดใช้งาน'
+                                            : ' เปิดใช้งาน'}
+                                    </strong>
+                                </p>
+                            )}
+                        </div>
+
+                        {memberError && (
+                            <p className="error">{memberError}</p>
+                        )}
+
+                        <div className="modal-actions">
+                            <button
+                                type="button"
+                                className="secondary"
+                                disabled={memberSaving}
+                                onClick={() => {
+                                    setMemberAction(null);
+                                    setMemberError('');
+                                }}
+                            >
+                                ยกเลิก
+                            </button>
+
+                            <button
+                                type="button"
+                                className={memberAction.type === 'delete' ? 'primary danger' : 'primary'}
+                                disabled={memberSaving}
+                                onClick={confirmMemberAction}
+                            >
+                                {memberSaving
+                                    ? 'กำลังดำเนินการ...'
+                                    : 'ยืนยัน'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+        </div></LocalizedContent>
+        </MobileAppLock>
+    );
+}
