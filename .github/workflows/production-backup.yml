@@ -1,0 +1,137 @@
+name: Chenaxo Production Database Backup
+
+on:
+  schedule:
+    - cron: "15 20 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chenaxo-production-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+
+      - name: Install age
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y age postgresql-client
+
+      - name: Validate settings
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL"
+          [[ "$AGE_RECIPIENT" =~ ^age1[0-9a-z]{58}$ ]]
+
+      - name: Backup production database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/chenaxo-backup"
+          cd "$RUNNER_TEMP/chenaxo-backup"
+
+          supabase db dump --remote="$SUPABASE_DB_URL" \
+            -f roles.sql --role-only
+
+          supabase db dump --remote="$SUPABASE_DB_URL" \
+            -f schema.sql
+
+          supabase db dump --remote="$SUPABASE_DB_URL" \
+            -f data.sql --data-only --use-copy \
+            -x "storage.buckets_vectors" \
+            -x "storage.vector_indexes"
+
+          test -s roles.sql
+          test -s schema.sql
+          test -s data.sql
+
+          docker run --rm --network host \
+            -v "$RUNNER_TEMP/chenaxo-backup:/backup" \
+            postgres:17 \
+            pg_dump "$SUPABASE_DB_URL" \
+              --data-only --no-owner --no-acl \
+              --table=auth.users \
+              --table=auth.identities \
+              --file=/backup/auth-data.sql
+
+          test -s auth-data.sql
+          grep -Eiq '^COPY auth\.users \(' auth-data.sql
+          grep -Eiq '^COPY auth\.identities \(' auth-data.sql
+
+          tar -czf "$RUNNER_TEMP/chenaxo-backup.tar.gz" \
+            roles.sql schema.sql data.sql auth-data.sql
+
+      - name: Check that backup restores
+        run: |
+          set -euo pipefail
+
+          supabase init --workdir "$RUNNER_TEMP/restore-check"
+          supabase db start --workdir "$RUNNER_TEMP/restore-check"
+
+          psql \
+            --single-transaction \
+            --variable ON_ERROR_STOP=1 \
+            --file "$RUNNER_TEMP/chenaxo-backup/roles.sql" \
+            --file "$RUNNER_TEMP/chenaxo-backup/schema.sql" \
+            --command 'SET session_replication_role = replica' \
+            --file "$RUNNER_TEMP/chenaxo-backup/auth-data.sql" \
+            --file "$RUNNER_TEMP/chenaxo-backup/data.sql" \
+            --dbname 'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
+
+          psql \
+            --variable ON_ERROR_STOP=1 \
+            --dbname 'postgresql://postgres:postgres@127.0.0.1:54322/postgres' \
+            --command "SELECT 'auth.users=' || count(*) FROM auth.users;" \
+            --command "SELECT 'public.members=' || count(*) FROM public.members;"
+
+      - name: Encrypt backup
+        env:
+          AGE_RECIPIENT: ${{ vars.AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          age -r "$AGE_RECIPIENT" \
+            -o "$RUNNER_TEMP/chenaxo-production-backup.tar.gz.age" \
+            "$RUNNER_TEMP/chenaxo-backup.tar.gz"
+
+          SIZE=$(stat -c%s "$RUNNER_TEMP/chenaxo-production-backup.tar.gz.age")
+          echo "Encrypted backup size: $SIZE bytes"
+
+          if [ "$SIZE" -gt 52428800 ] || [ "$SIZE" -eq 0 ]; then
+            echo "Backup size invalid or exceeds 50 MB."
+            exit 1
+          fi
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: chenaxo-production-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/chenaxo-production-backup.tar.gz.age
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Clean temporary files
+        if: always()
+        run: |
+          supabase stop --workdir "$RUNNER_TEMP/restore-check" --no-backup || true
+          rm -rf "$RUNNER_TEMP/chenaxo-backup"
+          rm -rf "$RUNNER_TEMP/restore-check"
+          rm -f "$RUNNER_TEMP/chenaxo-backup.tar.gz"
+          rm -f "$RUNNER_TEMP/chenaxo-production-backup.tar.gz.age"
