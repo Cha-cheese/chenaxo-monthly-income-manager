@@ -72,6 +72,60 @@ function localDateString() {
     return `${year}-${month}-${day}`;
 }
 
+
+function getAuthErrorMessage(error: unknown, language: 'th' | 'en') {
+  const message = error instanceof Error ? error.message.toLowerCase() : '';
+
+  const translations: [string[], string, string][] = [
+    [
+      ['invalid login credentials', 'invalid_credentials'],
+      'อีเมลหรือรหัสผ่านไม่ถูกต้อง',
+      'Incorrect email or password.'
+    ],
+    [
+      ['email not confirmed', 'email_not_confirmed'],
+      'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ',
+      'Please confirm your email before signing in.'
+    ],
+    [
+      ['user already registered'],
+      'ไม่สามารถสมัครบัญชีด้วยข้อมูลนี้ได้',
+      'Unable to register with these details.'
+    ],
+    [
+      ['password should be at least', 'weak_password'],
+      'รหัสผ่านไม่ปลอดภัยหรือสั้นเกินไป',
+      'Password is too weak or too short.'
+    ],
+    [
+      ['invalid email'],
+      'รูปแบบอีเมลไม่ถูกต้อง',
+      'Invalid email address.'
+    ],
+    [
+      ['rate limit', 'too many requests', 'over_email_send_rate_limit'],
+      'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่',
+      'Too many requests. Please wait and try again.'
+    ],
+    [
+      ['expired', 'otp_expired', 'invalid token'],
+      'ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาขอลิงก์ใหม่',
+      'This link has expired or is invalid. Please request a new one.'
+    ]
+  ];
+
+  for (const [keywords, thai, english] of translations) {
+    if (keywords.some(keyword => message.includes(keyword))) {
+      return language === 'th' ? thai : english;
+    }
+  }
+
+  return language === 'th'
+    ? 'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง'
+    : 'Something went wrong. Please try again.';
+}
+
+
 export default function App() {
     const { language, setLanguage, t } = useLanguage();
 
@@ -127,7 +181,9 @@ export default function App() {
     const [password, setPassword] = useState('');
     const [authError, setAuthError] = useState('');
     const [authNotice, setAuthNotice] = useState('');
-    const [authMode, setAuthMode] = useState<'login' | 'signup' | 'reset'>('login');
+    const [authMode, setAuthMode] = useState<
+        'login' | 'signup' | 'reset' | 'update-password'
+    >('login');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
 
@@ -147,22 +203,29 @@ export default function App() {
     // AUTHENTICATION
     // ==============================
 
-    useEffect(() => {
+   useEffect(() => {
         if (!supabase) return;
+
+        const {
+            data: { subscription }
+        } = supabase.auth.onAuthStateChange((event, newSession) => {
+            setSession(newSession);
+
+            if (event === 'PASSWORD_RECOVERY') {
+                setAuthMode('update-password');
+                setPassword('');
+                setConfirmPassword('');
+                setAuthError('');
+                setAuthNotice('');
+            }
+        });
 
         supabase.auth.getSession().then(({ data, error }) => {
             if (error) {
                 console.error('Get session error:', error);
                 return;
             }
-
             setSession(data.session);
-        });
-
-        const {
-            data: { subscription }
-        } = supabase.auth.onAuthStateChange((_event, newSession) => {
-            setSession(newSession);
         });
 
         return () => subscription.unsubscribe();
@@ -188,11 +251,7 @@ export default function App() {
             if (error) throw error;
 
         } catch (error) {
-            setAuthError(
-                error instanceof Error
-                    ? error.message
-                    : 'ไม่สามารถเข้าสู่ระบบได้'
-            );
+          setAuthError(getAuthErrorMessage(error, language));
         } finally {
             setLoading(false);
         }
@@ -216,8 +275,8 @@ export default function App() {
             } else {
                 setAuthNotice('สร้างบัญชีแล้ว กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ');
             }
-        } catch (err) {
-            setAuthError(err instanceof Error ? err.message : 'ไม่สามารถสมัครสมาชิกได้');
+        } catch (error) {
+          setAuthError(getAuthErrorMessage(error, language));
         } finally { setLoading(false); }
     }
 
@@ -228,13 +287,69 @@ export default function App() {
         setLoading(true); setAuthError(''); setAuthNotice('');
         try {
             const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-                redirectTo: window.location.origin
+                redirectTo: `${window.location.origin}/`
             });
             if (error) throw error;
             setAuthNotice('หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้');
-        } catch (err) {
-            setAuthError(err instanceof Error ? err.message : 'ไม่สามารถส่งลิงก์กู้คืนรหัสผ่านได้');
+        } catch (error) {
+          setAuthError(getAuthErrorMessage(error, language));
         } finally { setLoading(false); }
+    }
+
+    async function updatePassword(e: React.FormEvent) {
+    e.preventDefault();
+
+    if (!supabase) {
+        setAuthError('ไม่พบการตั้งค่า Supabase');
+        return;
+    }
+
+    if (password.length < 8) {
+        setAuthError(
+        language === 'th'
+            ? 'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร'
+            : 'Password must be at least 8 characters.'
+        );
+        return;
+    }
+
+    if (password !== confirmPassword) {
+        setAuthError(
+        language === 'th'
+            ? 'รหัสผ่านทั้งสองช่องไม่ตรงกัน'
+            : 'Passwords do not match.'
+        );
+        return;
+    }
+
+    setLoading(true);
+    setAuthError('');
+    setAuthNotice('');
+
+    try {
+        const { error } = await supabase.auth.updateUser({
+        password
+        });
+
+        if (error) throw error;
+
+        await supabase.auth.signOut({ scope: 'local' });
+
+        setSession(null);
+        setPassword('');
+        setConfirmPassword('');
+        setAuthMode('login');
+
+        setAuthNotice(
+        language === 'th'
+            ? 'เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่'
+            : 'Password updated. Please sign in with your new password.'
+        );
+    } catch (error) {
+        setAuthError(getAuthErrorMessage(error, language));
+    } finally {
+        setLoading(false);
+    }
     }
 
     async function logout() {
@@ -811,8 +926,12 @@ async function confirmSaveMember() {
     // LOGIN SCREEN
     // ==============================
 
-    if (!session && supabase) {
-        const submitAuth = authMode === 'signup' ? signup : authMode === 'reset' ? resetPassword : login;
+    if ((!session || authMode === 'update-password') && supabase) {
+        const submitAuth =
+            authMode === 'signup' ? signup :
+            authMode === 'reset' ? resetPassword :
+            authMode === 'update-password' ? updatePassword :
+            login;
         return (
             <LocalizedContent><main className="login-wrap">
                 <form className="login-card" onSubmit={submitAuth}>
@@ -835,50 +954,84 @@ async function confirmSaveMember() {
                         <img src="/brand/monthly-income-manager-icon.png" alt="CHENAXO Mascot" />
                     </div>
                     <p className="eyebrow">MONTHLY INCOME MANAGER</p>
-                    <h1>{authMode === 'signup' ? t('authSignupTitle') : authMode === 'reset' ? t('authResetTitle') : t('authWelcome')}</h1>
+                    <h1>
+                        {authMode === 'signup' ? t('authSignupTitle') :
+                        authMode === 'reset' ? t('authResetTitle') :
+                        authMode === 'update-password' ?
+                            (language === 'th' ? 'ตั้งรหัสผ่านใหม่' : 'Set New Password') :
+                        t('authWelcome')}
+                    </h1>
                     <p className="muted">
-                        {authMode === 'signup' ? t('authSignupDescription') : authMode === 'reset' ? t('authResetDescription') : t('authWelcomeDescription')}
+                        {authMode === 'signup' ? t('authSignupDescription') :
+                        authMode === 'reset' ? t('authResetDescription') :
+                        authMode === 'update-password' ?
+                            (language === 'th'
+                                ? 'กรอกรหัสผ่านใหม่ที่ต้องการใช้งาน'
+                                : 'Enter your new password.') :
+                        t('authWelcomeDescription')}
                     </p>
-                    <label>{t('authEmail')}
+                    {authMode !== 'update-password' && (
+                    <label>
+                        {t('authEmail')}
                         <input
-                            type="email"
-                            inputMode="email"
-                            enterKeyHint={authMode === 'reset' ? 'go' : 'next'}
-                            autoCapitalize="none"
-                            autoCorrect="off"
-                            spellCheck={false}
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            autoComplete={authMode === 'login' ? 'off' : 'email'}
-                            required
-                        />
+                                            type="email"
+                                            inputMode="email"
+                                            enterKeyHint={authMode === 'reset' ? 'go' : 'next'}
+                                            autoCapitalize="none"
+                                            autoCorrect="off"
+                                            spellCheck={false}
+                                            value={email}
+                                            onChange={(e) => setEmail(e.target.value)}
+                                            autoComplete={authMode === 'login' ? 'off' : 'email'}
+                                            required
+                                        />
                     </label>
-                     {authMode !== 'reset' && <label>{t('authPassword')}
-                        <input
-                            type="password"
-                            enterKeyHint="go"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            autoComplete={authMode === 'signup' ? 'new-password' : 'off'}
-                            minLength={authMode === 'signup' ? 8 : undefined}
-                            required
-                        />
-                    </label>}
-                     {authMode === 'signup' && <label>{t('authConfirmPassword')}
-                        <input
-                            type="password"
-                            enterKeyHint="go"
-                            value={confirmPassword}
-                            onChange={(e) => setConfirmPassword(e.target.value)}
-                            autoComplete="new-password"
-                            minLength={8}
-                            required
-                        />
-                    </label>}
+                )}
+                     {authMode !== 'reset' && (
+                        <label>
+                            {authMode === 'update-password'
+                                ? (language === 'th' ? 'รหัสผ่านใหม่' : 'New Password')
+                                : t('authPassword')}
+                            <input
+                                type="password"
+                                enterKeyHint="go"
+                                value={password}
+                                onChange={(e) => setPassword(e.target.value)}
+                                autoComplete={
+                                    authMode === 'login' ? 'current-password' : 'new-password'
+                                }
+                                minLength={
+                                    authMode === 'signup' || authMode === 'update-password'
+                                        ? 8 : undefined
+                                }
+                                required
+                            />
+                        </label>
+                    )}
+
+                    {(authMode === 'signup' || authMode === 'update-password') && (
+                        <label>
+                            {t('authConfirmPassword')}
+                            <input
+                                type="password"
+                                enterKeyHint="go"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                autoComplete="new-password"
+                                minLength={8}
+                                required
+                            />
+                        </label>
+                    )}
                     {authError && <p className="error">{authError}</p>}
                     {authNotice && <p className="auth-notice" role="status">{authNotice}</p>}
                     <button className="primary full" disabled={loading}>
-                         {loading ? t('authProcessing') : authMode === 'signup' ? t('authSignup') : authMode === 'reset' ? t('authSendReset') : t('authLogin')}
+                         {loading ? t('authProcessing') :
+                            authMode === 'signup' ? t('authSignup') :
+                            authMode === 'reset' ? t('authSendReset') :
+                            authMode === 'update-password' ?
+                                (language === 'th' ? 'บันทึกรหัสผ่านใหม่' : 'Save New Password') :
+                            t('authLogin')}
                     </button>
                     <div className="auth-links">
                         {authMode === 'login' && <>
