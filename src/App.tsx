@@ -32,6 +32,7 @@ import HistoryPage from './components/HistoryPage';
 import ReportPage from './components/ReportPage';
 import { useLanguage, type TranslationKey, LocalizedContent } from './i18n';
 import MobileAppLock from './components/MobileAppLock';
+import MemberImportModal, { type ImportedMember } from './components/MemberImportModal';
 
 type Tab = 'ภาพรวม' | 'ปฏิทิน' | 'สมาชิก' | 'บิลรายเดือน' | 'ประวัติ' | 'รายงาน';
 
@@ -165,6 +166,8 @@ export default function App() {
     const [calendarError, setCalendarError] = useState('');
 
     const [showAdd, setShowAdd] = useState(false);
+    const [showImport, setShowImport] = useState(false);
+    const [importingMembers, setImportingMembers] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
     const [editingMember, setEditingMember] = useState<Member | null>(null);
     const [selectedMember, setSelectedMember] = useState<Member | null>(null);
@@ -633,6 +636,49 @@ useEffect(() => {
 }, [session, month, members]);
 
 
+async function importMembers(rows: ImportedMember[]) {
+    if (!supabase) {
+        setMemberError('ไม่พบการเชื่อมต่อฐานข้อมูล');
+        return;
+    }
+    setImportingMembers(true);
+    setMemberError('');
+    let imported = 0;
+    const failed: string[] = [];
+    try {
+        const now = localDateString();
+        const [year, month] = now.split('-').map(Number);
+        const nextMonth = new Date(year, month, 1);
+        const effectiveFrom = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth()+1).padStart(2,'0')}-01`;
+        for (const row of rows) {
+            try {
+                const { data: memberId, error } = await supabase.rpc('create_member_with_first_bill', {
+                    p_nickname: row.nickname.trim(),
+                    p_surname: row.surname.trim(),
+                    p_notes: row.notes.trim(),
+                    p_monthly_amount: row.amount,
+                    p_due_day: row.dueDay,
+                    p_effective_from: effectiveFrom
+                });
+                if (error) throw error;
+                if (!memberId) throw new Error('ไม่พบรหัสสมาชิก');
+                imported++;
+            } catch (e) {
+                failed.push(`${row.nickname} ${row.surname}: ${e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ'}`);
+            }
+        }
+        await loadMembers();
+        if (failed.length) {
+            setMemberError(`นำเข้าสำเร็จ ${imported} รายการ ไม่สำเร็จ ${failed.length} รายการ: ${failed.slice(0,3).join(' | ')}`);
+        }
+        if (imported > 0 && failed.length === 0) setShowImport(false);
+    } catch (e) {
+        setMemberError(e instanceof Error ? e.message : 'เกิดข้อผิดพลาดระหว่างนำเข้าสมาชิก');
+    } finally {
+        setImportingMembers(false);
+    }
+}
+
 // ADD MEMBER
     // ==============================
 
@@ -731,7 +777,7 @@ async function confirmSaveMember() {
             ].join('-');
 
             const { data: memberId, error } = await supabase.rpc(
-                'create_member_with_billing',
+                'create_member_with_first_bill',
                 {
                     p_nickname: name.trim(),
                     p_surname: surname.trim(),
@@ -744,16 +790,6 @@ async function confirmSaveMember() {
 
             if (error) throw error;
             if (!memberId) throw new Error('ไม่พบรหัสสมาชิก');
-
-            const { error: billError } = await supabase.rpc(
-                'create_monthly_bill',
-                {
-                    p_member_id: memberId,
-                    p_billing_month: effectiveFrom
-                }
-            );
-
-            if (billError) throw billError;
 
             setShowAdd(false);
 
@@ -1247,6 +1283,10 @@ async function confirmSaveMember() {
                         </div>
 
                         {tab === 'สมาชิก' && (
+                    <div className="member-header-actions">
+                    <button type="button" className="primary" onClick={() => setShowImport(true)}>
+                        <Users size={17} /> นำเข้าสมาชิก
+                    </button>
                     <button
                         className="primary"
                         onClick={() => {
@@ -1254,9 +1294,9 @@ async function confirmSaveMember() {
                             setShowAdd(true);
                         }}
                     >
-                        <Plus size={17} />
-                            เพิ่มสมาชิก
-                        </button>
+                        <Plus size={17} /> เพิ่มสมาชิก
+                    </button>
+                    </div>
                     )}
 
                     </section>
@@ -1481,6 +1521,15 @@ async function confirmSaveMember() {
 
 
 
+            {showImport && (
+                <MemberImportModal
+                    existingMembers={members}
+                    onClose={() => setShowImport(false)}
+                    onImport={importMembers}
+                    importing={importingMembers}
+                />
+            )}
+
             {/* ADD MEMBER MODAL */}
 
             {showAdd && (
@@ -1677,7 +1726,7 @@ async function confirmSaveMember() {
                         {/* SAVE CONFIRMATION MODAL */}
             {saveMode && (
                 <div className="modal-backdrop">
-                    <div className="modal">
+                    <div className={`modal save-confirm-modal ${saveMode === 'edit' ? 'edit-confirm-modal' : ''}`}>
                         <div className="panel-head">
                             <div>
                                 <h3>
