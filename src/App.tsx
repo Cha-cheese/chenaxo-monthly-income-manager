@@ -21,7 +21,9 @@ import {
     ChevronLeft,
     ChevronRight,
     Sun,
-    Moon
+    Moon,
+    Eye,
+    EyeOff
 } from 'lucide-react';
 
 import DashboardPage from './components/DashboardPage';
@@ -33,6 +35,7 @@ import ReportPage from './components/ReportPage';
 import { useLanguage, type TranslationKey, LocalizedContent } from './i18n';
 import MobileAppLock from './components/MobileAppLock';
 import MemberImportModal, { type ImportedMember } from './components/MemberImportModal';
+import HistoricalEntryPage from './components/HistoricalEntryPage';
 
 type Tab = 'ภาพรวม' | 'ปฏิทิน' | 'สมาชิก' | 'บิลรายเดือน' | 'ประวัติ' | 'รายงาน';
 
@@ -44,6 +47,15 @@ type Member = {
     amount: number;
     dueDay: number;
     active: boolean;
+    createdAt: string;
+    paymentSummary?: {
+        paid: number;
+        partial: number;
+        overdue: number;
+        unpaid: number;
+        notDue: number;
+        billCount: number;
+    };
 };
 
 const nav: { label: Tab; icon: any }[] = [
@@ -167,6 +179,7 @@ export default function App() {
 
     const [showAdd, setShowAdd] = useState(false);
     const [showImport, setShowImport] = useState(false);
+    const [showHistoricalEntry, setShowHistoricalEntry] = useState(false);
     const [importingMembers, setImportingMembers] = useState(false);
     const [showEdit, setShowEdit] = useState(false);
     const [editingMember, setEditingMember] = useState<Member | null>(null);
@@ -188,6 +201,8 @@ export default function App() {
         'login' | 'signup' | 'reset' | 'update-password'
     >('login');
     const [confirmPassword, setConfirmPassword] = useState('');
+    const [showPassword, setShowPassword] = useState(false);
+    const [showConfirmPassword, setShowConfirmPassword] = useState(false);
     const [loading, setLoading] = useState(false);
 
     const [membersLoading, setMembersLoading] = useState(false);
@@ -200,6 +215,7 @@ export default function App() {
         member: Member;
     } | null>(null);
     const [memberError, setMemberError] = useState('');
+    const [bulkMemberSaving, setBulkMemberSaving] = useState(false);
 
 
     // ==============================
@@ -273,10 +289,36 @@ export default function App() {
                 options: { emailRedirectTo: window.location.origin }
             });
             if (error) throw error;
-            if (data.session) {
-                setAuthNotice('สร้างบัญชีสำเร็จ กำลังเข้าสู่ระบบ');
+
+            // Supabase returns empty identities for an existing email
+            // in configurations that conceal duplicate registrations.
+            if (
+                data.user &&
+                Array.isArray(data.user.identities) &&
+                data.user.identities.length === 0
+            ) {
+                setAuthMode('login');
+                setPassword('');
+                setConfirmPassword('');
+                setShowPassword(false);
+                setShowConfirmPassword(false);
+                setAuthNotice(
+                    language === 'th'
+                        ? 'อีเมลนี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ หรือเลือก “ลืมรหัสผ่าน” หากจำรหัสผ่านไม่ได้'
+                        : 'This email is already registered. Please sign in or use “Forgot password” if needed.'
+                );
+            } else if (data.session) {
+                setAuthNotice(
+                    language === 'th'
+                        ? 'สมัครสมาชิกสำเร็จ กำลังเข้าสู่ระบบ'
+                        : 'Account created successfully. Signing in...'
+                );
             } else {
-                setAuthNotice('สร้างบัญชีแล้ว กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ');
+                setAuthNotice(
+                    language === 'th'
+                        ? 'รับคำขอสมัครสมาชิกแล้ว หากยังไม่ได้ลงทะเบียน ระบบจะส่งอีเมลยืนยันให้ กรุณาตรวจสอบกล่องจดหมายและ Spam'
+                        : 'Sign-up request received. If registration is available for this email, a confirmation email will be sent. Please check your inbox and spam folder.'
+                );
             }
         } catch (error) {
           setAuthError(getAuthErrorMessage(error, language));
@@ -293,7 +335,11 @@ export default function App() {
                 redirectTo: `${window.location.origin}/`
             });
             if (error) throw error;
-            setAuthNotice('หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้');
+            setAuthNotice(
+                language === 'th'
+                    ? 'ส่งคำขอรีเซ็ตรหัสผ่านแล้ว กรุณาตรวจสอบกล่องจดหมายและ Spam หากไม่พบอีเมล โปรดลองอีกครั้งภายหลัง'
+                    : 'Password reset request submitted. Please check your inbox and spam folder. If no email arrives, try again later.'
+            );
         } catch (error) {
           setAuthError(getAuthErrorMessage(error, language));
         } finally { setLoading(false); }
@@ -392,8 +438,8 @@ export default function App() {
                 error: memberLoadError
             } = await supabase
                 .from('members')
-                .select('id, nickname, surname, notes, active')
-                .order('created_at', { ascending: false });
+                .select('id, nickname, surname, notes, active, created_at')
+                .order('created_at', { ascending: true });
 
             if (memberLoadError) throw memberLoadError;
 
@@ -407,6 +453,66 @@ export default function App() {
                 .order('effective_from', { ascending: false });
 
             if (billingError) throw billingError;
+
+            // Payment status is calculated only from real bills and non-voided payments.
+            const [
+                { data: billRows, error: billError },
+                { data: paymentRows, error: paymentError }
+            ] = await Promise.all([
+                supabase
+                    .from('monthly_bills')
+                    .select('id, member_id, amount_due, due_date'),
+                supabase
+                    .from('payments')
+                    .select('bill_id, amount, voided_at')
+            ]);
+
+            if (billError) throw billError;
+            if (paymentError) throw paymentError;
+
+            const paidByBill: Record<string, number> = {};
+            for (const payment of paymentRows ?? []) {
+                if (payment.voided_at) continue;
+                paidByBill[payment.bill_id] =
+                    (paidByBill[payment.bill_id] ?? 0) + Number(payment.amount);
+            }
+
+            const summaryByMember: Record<string, {
+                paid: number;
+                partial: number;
+                overdue: number;
+                unpaid: number;
+                notDue: number;
+                billCount: number;
+            }> = {};
+
+            for (const bill of billRows ?? []) {
+                const summary = summaryByMember[bill.member_id] ??= {
+                    paid: 0,
+                    partial: 0,
+                    overdue: 0,
+                    unpaid: 0,
+                    notDue: 0,
+                    billCount: 0
+                };
+                summary.billCount += 1;
+
+                const due = Number(bill.amount_due);
+                const paid = Math.round((paidByBill[bill.id] ?? 0) * 100) / 100;
+                const balance = Math.round((due - paid) * 100) / 100;
+
+                if (balance <= 0) {
+                    summary.paid += 1;
+                } else if (bill.due_date > today) {
+                    summary.notDue += 1;
+                } else if (bill.due_date < today) {
+                    summary.overdue += 1;
+                } else if (paid > 0) {
+                    summary.partial += 1;
+                } else {
+                    summary.unpaid += 1;
+                }
+            }
 
             // Match billing settings with members
             const billingByMember: Record<string, {
@@ -460,7 +566,12 @@ export default function App() {
                     notes: row.notes,
                     amount: billing?.monthly_amount ?? 0,
                     dueDay: billing?.due_day ?? 1,
-                    active: row.active
+                    active: row.active,
+                    createdAt: row.created_at,
+                    paymentSummary: summaryByMember[row.id] ?? {
+                        paid: 0, partial: 0, overdue: 0, unpaid: 0,
+                        notDue: 0, billCount: 0
+                    }
                 };
             });
 
@@ -638,7 +749,7 @@ useEffect(() => {
 
 async function importMembers(rows: ImportedMember[]) {
     if (!supabase) {
-        setMemberError('ไม่พบการเชื่อมต่อฐานข้อมูล');
+        setMemberError(language === 'en' ? 'Database connection not found.' : 'ไม่พบการเชื่อมต่อฐานข้อมูล');
         return;
     }
     setImportingMembers(true);
@@ -661,19 +772,21 @@ async function importMembers(rows: ImportedMember[]) {
                     p_effective_from: effectiveFrom
                 });
                 if (error) throw error;
-                if (!memberId) throw new Error('ไม่พบรหัสสมาชิก');
+                if (!memberId) throw new Error(language === 'en' ? 'Member ID was not returned.' : 'ไม่พบรหัสสมาชิก');
                 imported++;
             } catch (e) {
-                failed.push(`${row.nickname} ${row.surname}: ${e instanceof Error ? e.message : 'บันทึกไม่สำเร็จ'}`);
+                failed.push(`${row.nickname} ${row.surname}: ${e instanceof Error ? e.message : (language === 'en' ? 'Save failed' : 'บันทึกไม่สำเร็จ')}`);
             }
         }
         await loadMembers();
         if (failed.length) {
-            setMemberError(`นำเข้าสำเร็จ ${imported} รายการ ไม่สำเร็จ ${failed.length} รายการ: ${failed.slice(0,3).join(' | ')}`);
+            setMemberError(language === 'en'
+                ? `Imported ${imported} members; ${failed.length} failed: ${failed.slice(0,3).join(' | ')}`
+                : `นำเข้าสำเร็จ ${imported} รายการ ไม่สำเร็จ ${failed.length} รายการ: ${failed.slice(0,3).join(' | ')}`);
         }
         if (imported > 0 && failed.length === 0) setShowImport(false);
     } catch (e) {
-        setMemberError(e instanceof Error ? e.message : 'เกิดข้อผิดพลาดระหว่างนำเข้าสมาชิก');
+        setMemberError(e instanceof Error ? e.message : (language === 'en' ? 'An error occurred while importing members.' : 'เกิดข้อผิดพลาดระหว่างนำเข้าสมาชิก'));
     } finally {
         setImportingMembers(false);
     }
@@ -915,6 +1028,67 @@ async function confirmSaveMember() {
         }
     }
 
+    async function bulkMemberAction(
+        action: 'deactivate' | 'activate' | 'delete',
+        memberIds: string[]
+    ) {
+        if (!supabase || memberIds.length === 0 || bulkMemberSaving) return;
+
+        const selected = members.filter(member => memberIds.includes(member.id));
+        if (!selected.length) return;
+
+        const actionText = action === 'deactivate'
+            ? 'ปิดใช้งาน'
+            : action === 'activate'
+                ? 'เปิดใช้งาน'
+                : 'ลบถาวร';
+
+        const warning = action === 'delete'
+            ? '\n\nการลบจะทำได้เฉพาะสมาชิกที่ไม่มีประวัติการเงินหรือบิลที่ระบบป้องกันไว้'
+            : '\nข้อมูลบิลและประวัติการชำระเงินเดิมจะยังคงอยู่';
+
+        if (!window.confirm(`ยืนยัน${actionText}สมาชิก ${selected.length} รายชื่อ?${warning}`)) return;
+
+        setBulkMemberSaving(true);
+        setMembersError('');
+        let succeeded = 0;
+        const failures: string[] = [];
+
+        try {
+            for (const member of selected) {
+                const result = action === 'delete'
+                    ? await supabase.rpc('delete_member_permanently', {
+                        p_member_id: member.id
+                    })
+                    : await supabase.rpc('set_member_active', {
+                        p_member_id: member.id,
+                        p_active: action === 'activate'
+                    });
+
+                if (result.error) {
+                    failures.push(`${member.nickname}: ${result.error.message}`);
+                } else {
+                    succeeded += 1;
+                    if (selectedMember?.id === member.id) setSelectedMember(null);
+                }
+            }
+
+            await loadMembers();
+
+            if (failures.length) {
+                setMembersError(language === 'en'
+                    ? `${actionText} completed for ${succeeded} member(s); ${failures.length} failed: ${failures.slice(0, 3).join(' | ')}`
+                    : `${actionText}สำเร็จ ${succeeded} รายชื่อ ไม่สำเร็จ ${failures.length} รายชื่อ: ${failures.slice(0, 3).join(' | ')}`);
+            }
+        } catch (error) {
+            setMembersError(error instanceof Error ? error.message : (language === 'en'
+                ? `Unable to ${actionText} member(s).`
+                : `ไม่สามารถ${actionText}สมาชิกได้`));
+        } finally {
+            setBulkMemberSaving(false);
+        }
+    }
+
     // ==============================
     // FILTER AND SUMMARY
     // ==============================
@@ -962,7 +1136,22 @@ async function confirmSaveMember() {
     // LOGIN SCREEN
     // ==============================
 
-    if ((!session || authMode === 'update-password') && supabase) {
+    if (!supabase) {
+        return (
+            <LocalizedContent>
+                <main className="login-wrap">
+                    <div className="login-card">
+                        <h1>ไม่พบการตั้งค่า Supabase</h1>
+                        <p className="muted">
+                            กรุณาตรวจสอบการตั้งค่าเชื่อมต่อระบบ แล้วลองใหม่อีกครั้ง
+                        </p>
+                    </div>
+                </main>
+            </LocalizedContent>
+        );
+    }
+
+    if (!session || authMode === 'update-password') {
         const submitAuth =
             authMode === 'signup' ? signup :
             authMode === 'reset' ? resetPassword :
@@ -1028,35 +1217,57 @@ async function confirmSaveMember() {
                             {authMode === 'update-password'
                                 ? (language === 'th' ? 'รหัสผ่านใหม่' : 'New Password')
                                 : t('authPassword')}
-                            <input
-                                type="password"
-                                enterKeyHint="go"
-                                value={password}
-                                onChange={(e) => setPassword(e.target.value)}
-                                autoComplete={
-                                    authMode === 'login' ? 'current-password' : 'new-password'
-                                }
-                                minLength={
-                                    authMode === 'signup' || authMode === 'update-password'
-                                        ? 8 : undefined
-                                }
-                                required
-                            />
+                            <div className="login-password-field">
+                                <input
+                                    type={showPassword ? 'text' : 'password'}
+                                    enterKeyHint="go"
+                                    value={password}
+                                    onChange={(e) => setPassword(e.target.value)}
+                                    autoComplete={
+                                        authMode === 'login' ? 'current-password' : 'new-password'
+                                    }
+                                    minLength={
+                                        authMode === 'signup' || authMode === 'update-password'
+                                            ? 8 : undefined
+                                    }
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="login-password-toggle"
+                                    onClick={() => setShowPassword(value => !value)}
+                                    aria-label={showPassword ? (language === 'th' ? 'ซ่อนรหัสผ่าน' : 'Hide password') : (language === 'th' ? 'แสดงรหัสผ่าน' : 'Show password')}
+                                    aria-pressed={showPassword}
+                                >
+                                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                </button>
+                            </div>
                         </label>
                     )}
 
                     {(authMode === 'signup' || authMode === 'update-password') && (
                         <label>
                             {t('authConfirmPassword')}
-                            <input
-                                type="password"
-                                enterKeyHint="go"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.target.value)}
-                                autoComplete="new-password"
-                                minLength={8}
-                                required
-                            />
+                            <div className="login-password-field">
+                                <input
+                                    type={showConfirmPassword ? 'text' : 'password'}
+                                    enterKeyHint="go"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.target.value)}
+                                    autoComplete="new-password"
+                                    minLength={8}
+                                    required
+                                />
+                                <button
+                                    type="button"
+                                    className="login-password-toggle"
+                                    onClick={() => setShowConfirmPassword(value => !value)}
+                                    aria-label={showConfirmPassword ? (language === 'th' ? 'ซ่อนรหัสผ่าน' : 'Hide password') : (language === 'th' ? 'แสดงรหัสผ่าน' : 'Show password')}
+                                    aria-pressed={showConfirmPassword}
+                                >
+                                    {showConfirmPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                                </button>
+                            </div>
                         </label>
                     )}
                     {authError && <p className="error">{authError}</p>}
@@ -1284,6 +1495,13 @@ async function confirmSaveMember() {
 
                         {tab === 'สมาชิก' && (
                     <div className="member-header-actions">
+                    <button
+                        type="button"
+                        className="primary"
+                        onClick={() => setShowHistoricalEntry(true)}
+                    >
+                        <History size={17} /> เพิ่มประวัติย้อนหลัง
+                    </button>
                     <button type="button" className="primary" onClick={() => setShowImport(true)}>
                         <Users size={17} /> นำเข้าสมาชิก
                     </button>
@@ -1305,25 +1523,50 @@ async function confirmSaveMember() {
                     {/* DASHBOARD */}
 
                     {tab === 'ภาพรวม' && (
-                        <DashboardPage
-                            members={members}
-                            membersLoading={membersLoading}
-                            onQuickPay={() => {
-                                setQuickPay(true);
-                                setTab('บิลรายเดือน');
-                            }}
-                            onViewMembers={() => setTab('สมาชิก')}
-                        />
+                        <>
+                            <DashboardPage
+                                members={members}
+                                membersLoading={membersLoading}
+                                onQuickPay={() => setQuickPay(true)}
+                                onViewMembers={() => setTab('สมาชิก')}
+                            />
+
+                            <div className="dashboard-quick-pay-host">
+                                <BillingPage
+                                    quickPay={quickPay}
+                                    onQuickPayHandled={() => setQuickPay(false)}
+                                />
+                            </div>
+                        </>
                     )}
 
-
-                    {/* MEMBERS */}
+                                        {/* MEMBERS */}
 
                     {tab === 'สมาชิก' && (
-                        selectedMember ? (
+                        showHistoricalEntry ? (
+                            <section className="panel">
+                                <div className="panel-head">
+                                    <div>
+                                        <h3>เพิ่มข้อมูลย้อนหลัง</h3>
+                                        <p>ข้อมูลอ้างอิงเท่านั้น ไม่เปลี่ยนยอดบิลหรือยอดรับเงินจริง</p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="primary"
+                                        onClick={() => setShowHistoricalEntry(false)}
+                                    >
+                                        <ChevronLeft size={16} /> กลับหน้าสมาชิก
+                                    </button>
+                                </div>
+                                <HistoricalEntryPage />
+                            </section>
+                        ) : selectedMember ? (
                             <MemberDetailPage
                                 member={selectedMember}
-                                onBack={() => setSelectedMember(null)}
+                                onBack={() => {
+                                    setShowHistoricalEntry(false);
+                                    setSelectedMember(null);
+                                }}
                                 onEdit={openEditMember}
                                 onToggleActive={toggleMemberActive}
                                 onDelete={deleteMember}
@@ -1359,6 +1602,8 @@ async function confirmSaveMember() {
                                     <MemberTable
                                         rows={filtered}
                                         onView={setSelectedMember}
+                                        onBulkAction={bulkMemberAction}
+                                        bulkSaving={bulkMemberSaving}
                                     />
                                 )}
                             </section>
@@ -1752,7 +1997,7 @@ async function confirmSaveMember() {
                                 disabled={memberSaving}
                                 onClick={() => setSaveMode(null)}
                             >
-                                ยกเลิก
+                                {language === 'en' ? 'Cancel' : 'ยกเลิก'}
                             </button>
 
                             <button
@@ -1775,24 +2020,34 @@ async function confirmSaveMember() {
                         <div className="panel-head">
                             <div>
                                 <h3>
-                                    {memberAction.type === 'delete'
-                                        ? 'ยืนยันการลบสมาชิก'
-                                        : memberAction.member.active
-                                            ? 'ยืนยันปิดใช้งานสมาชิก'
-                                            : 'ยืนยันเปิดใช้งานสมาชิก'}
+                                    {language === 'en'
+                                        ? (memberAction.type === 'delete'
+                                            ? 'Confirm Member Deletion'
+                                            : memberAction.member.active
+                                                ? 'Confirm Member Deactivation'
+                                                : 'Confirm Member Activation')
+                                        : (memberAction.type === 'delete'
+                                            ? 'ยืนยันการลบสมาชิก'
+                                            : memberAction.member.active
+                                                ? 'ยืนยันปิดใช้งานสมาชิก'
+                                                : 'ยืนยันเปิดใช้งานสมาชิก')}
                                 </h3>
 
                                 <p>
-                                    {memberAction.type === 'delete'
-                                        ? 'การลบไม่สามารถย้อนกลับได้'
-                                        : 'กรุณาตรวจสอบก่อนยืนยัน'}
+                                    {language === 'en'
+                                        ? (memberAction.type === 'delete'
+                                            ? 'This action cannot be undone.'
+                                            : 'Please review before confirming.')
+                                        : (memberAction.type === 'delete'
+                                            ? 'การลบไม่สามารถย้อนกลับได้'
+                                            : 'กรุณาตรวจสอบก่อนยืนยัน')}
                                 </p>
                             </div>
                         </div>
 
                         <div className="confirm-details">
                             <p>
-                                สมาชิก:
+                                {language === 'en' ? 'Member:' : 'สมาชิก:'}
                                 <strong>
                                     <span data-no-translate="true">{memberAction.member.nickname} {memberAction.member.surname}</span>
                                 </strong>
@@ -1800,16 +2055,17 @@ async function confirmSaveMember() {
 
                             {memberAction.type === 'delete' ? (
                                 <p>
-                                    ระบบจะไม่อนุญาตให้ลบสมาชิกที่มีประวัติบิล
-                                    เพื่อรักษาข้อมูลย้อนหลัง
+                                    {language === 'en'
+                                        ? 'Members with bill history cannot be deleted, to protect historical records.'
+                                        : 'ระบบจะไม่อนุญาตให้ลบสมาชิกที่มีประวัติบิล เพื่อรักษาข้อมูลย้อนหลัง'}
                                 </p>
                             ) : (
                                 <p>
-                                    สถานะใหม่:
+                                    {language === 'en' ? 'New status:' : 'สถานะใหม่:'}
                                     <strong>
-                                        {memberAction.member.active
-                                            ? ' ปิดใช้งาน'
-                                            : ' เปิดใช้งาน'}
+                                        {language === 'en'
+                                            ? (memberAction.member.active ? ' Deactivated' : ' Active')
+                                            : (memberAction.member.active ? ' ปิดใช้งาน' : ' เปิดใช้งาน')}
                                     </strong>
                                 </p>
                             )}
@@ -1839,8 +2095,8 @@ async function confirmSaveMember() {
                                 onClick={confirmMemberAction}
                             >
                                 {memberSaving
-                                    ? 'กำลังดำเนินการ...'
-                                    : 'ยืนยัน'}
+                                    ? (language === 'en' ? 'Processing...' : 'กำลังดำเนินการ...')
+                                    : (language === 'en' ? 'Confirm' : 'ยืนยัน')}
                             </button>
                         </div>
                     </div>

@@ -241,3 +241,162 @@
     font: inherit;
     cursor: pointer;
 }
+
+
+/* Member table controls */
+.member-table-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+.member-sort-control,
+.member-management-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+}
+.member-sort-control label {
+    color: var(--text-secondary, #68738a);
+    font-size: 13px;
+    font-weight: 600;
+}
+.member-sort-control select {
+    min-height: 40px;
+    border: 1px solid var(--border-color, #e3e7ef);
+    border-radius: 9px;
+    padding: 8px 48px 8px 12px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--surface, #fff);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364758b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px 16px;
+    color: var(--text-primary, #34415b);
+    font: inherit;
+    font-size: 13px;
+}
+.member-manage-toggle,
+.member-bulk-action {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 13px;
+    border: 1px solid var(--border-color, #e3e7ef);
+    border-radius: 9px;
+    background: var(--surface, #fff);
+    color: var(--text-primary, #34415b);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.member-bulk-action {
+    color: #b33b42;
+    border-color: #f0caca;
+    background: #fff5f5;
+}
+.member-manage-toggle:disabled,
+.member-bulk-action:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+.member-select-cell {
+    width: 42px;
+    text-align: center;
+}
+.member-select-cell input {
+    width: 16px;
+    height: 16px;
+    accent-color: #6675e9;
+    cursor: pointer;
+}
+@media (max-width: 640px) {
+    .member-table-tools {
+        align-items: stretch;
+    }
+    .member-sort-control,
+    .member-management-actions {
+        width: 100%;
+    }
+    .member-sort-control select {
+        flex: 1;
+        min-width: 0;
+    }
+    .member-management-actions > button {
+        flex: 1;
+    }
+}
+
+.table-wrap th {
+    font-size: 12px;
+    line-height: 1.4;
+    font-weight: 700;
+    color: #34415b;
+    background: #eef1fa;
+    border-bottom: 1px solid #dce2f0;
+}
+.member-payment-status-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 5px;
+    max-width: 300px;
+}
+.member-payment-status {
+    display: inline-flex;
+    padding: 5px 9px;
+    border-radius: 7px;
+    font-size: 11px;
+    line-height: 1.35;
+    font-weight: 650;
+}
+.member-payment-status.overdue { color: #b42332; background: #ffeaec; }
+.member-payment-status.unpaid { color: #a85b08; background: #fff2dc; }
+.member-payment-status.partial { color: #7252b5; background: #f0eaff; }
+.member-payment-status.paid { color: #18794e; background: #e5f6ed; }
+.member-payment-status.neutral { color: #64748b; background: #edf1f6; }
+.member-manage-toggle:hover { background: #f1f3ff; border-color: #aeb8f5; }
+.member-bulk-action:hover { background: #fff0f0; border-color: #e7aaaa; }
+
+/* Match member status text sizes */
+.table-wrap .status,
+.table-wrap .member-payment-status {
+    font-size: 11px;
+    line-height: 1.35;
+    font-weight: 650;
+}
+
+
+
+/* Future bills: not due yet */
+.member-payment-status.not-due {
+    color: #087e91;
+    background: #dff8fc;
+    border: 1px solid #a8e8f0;
+}
+
+
+/* Sort select arrow spacing - dark theme */
+[data-theme='dark'] .member-sort-control select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c1ccdc' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* ===== MEMBER SORT SELECT: CONSISTENT ARROW ALIGNMENT ===== */
+.member-sort-control select,
+[data-theme='dark'] .member-sort-control select {
+    appearance: none;
+    -webkit-appearance: none;
+    background-repeat: no-repeat;
+    background-position: right 14px center;
+    background-size: 16px 16px;
+    padding-right: 48px;
+    min-height: 40px;
+    box-sizing: border-box;
+}

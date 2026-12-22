@@ -63,6 +63,19 @@ const translations = {
         dashboardUnpaid: 'ยังไม่ชำระ',
         dashboardOverdue: 'เกินกำหนด',
         dashboardDueToTrack: 'กำหนดชำระที่ต้องติดตาม',
+        dashboardAllOutstandingTitle: 'ยอดค้างชำระทั้งหมด',
+        dashboardAllOutstandingDescription: 'รวมยอดคงเหลือจากบิลทุกเดือน',
+        dashboardNoOutstanding: 'ไม่มีบิลค้างชำระ',
+        dashboardPaymentRecords: 'บันทึกการรับเงิน',
+        dashboardPaymentRecordsDescription: 'กรองรายการรับชำระตามเดือนหรือช่วงเดือน',
+        dashboardPaymentFilter: 'ตัวกรองรายการรับเงิน',
+        dashboardSingleMonth: 'เดือนเดียว',
+        dashboardMonthRange: 'ช่วงเดือน',
+        dashboardFrom: 'ตั้งแต่',
+        dashboardTo: 'ถึง',
+        dashboardFilteredTotal: 'ยอดรับรวมตามตัวกรอง',
+        dashboardNoPaymentsInFilter: 'ไม่พบรายการรับชำระในช่วงที่เลือก',
+        dashboardInvalidMonthRange: 'กรุณาเลือกช่วงเดือนให้ถูกต้อง',
         dashboardDueDescription: 'บิลที่เกินกำหนดหรือครบกำหนดภายใน 7 วัน',
         dashboardItems: 'รายการ',
         dashboardNothingToTrack: 'ไม่มีรายการที่ต้องติดตามในช่วงนี้',
@@ -158,6 +171,19 @@ const translations = {
         dashboardUnpaid: 'Unpaid',
         dashboardOverdue: 'Overdue',
         dashboardDueToTrack: 'Payments to Follow Up',
+        dashboardAllOutstandingTitle: 'All Outstanding Balances',
+        dashboardAllOutstandingDescription: 'Remaining balances across bills from every month',
+        dashboardNoOutstanding: 'There are no outstanding bills',
+        dashboardPaymentRecords: 'Payment Records',
+        dashboardPaymentRecordsDescription: 'Filter received payments by a month or a month range',
+        dashboardPaymentFilter: 'Payment records filter',
+        dashboardSingleMonth: 'Single month',
+        dashboardMonthRange: 'Month range',
+        dashboardFrom: 'From',
+        dashboardTo: 'To',
+        dashboardFilteredTotal: 'Total received in selected period',
+        dashboardNoPaymentsInFilter: 'No payments found in the selected period',
+        dashboardInvalidMonthRange: 'Please select a valid month range',
         dashboardDueDescription: 'Overdue bills or bills due within 7 days',
         dashboardItems: 'items',
         dashboardNothingToTrack: 'Nothing to follow up on right now',
@@ -615,6 +641,101 @@ const visibleTextEn: Record<string, string> = {
     "ยกเลิกการแก้ไข": "Discard Changes",
     "ยืนยันการยกเลิก": "Confirm Cancellation",
     "หมายเหตุเพิ่มเติม": "Additional Notes",
+
+    // Additional UI translations
+    'เพิ่มประวัติย้อนหลัง': 'Add Historical Records',
+    'นำเข้าสมาชิก': 'Import Members',
+    'เพิ่มข้อมูลย้อนหลัง': 'Add Historical Records',
+    'ข้อมูลอ้างอิงเท่านั้น ไม่เปลี่ยนยอดบิลหรือยอดรับเงินจริง': 'Reference data only. Does not affect actual bills or payments.',
+    'กลับหน้าสมาชิก': 'Back to Members',
+    'เรียงตาม': 'Sort by',
+    'สมาชิกที่เพิ่มก่อน': 'Oldest members first',
+    'สมาชิกที่เพิ่มล่าสุด': 'Newest members first',
+    'ชื่อสมาชิก ก–ฮ': 'Member name A–Z',
+    'จัดการสมาชิก': 'Manage Members',
+    'ลบถาวร': 'Delete Permanently',
+    'เลือกสมาชิกทั้งหมดในรายการ': 'Select all members',
+    'ยังไม่มีบิล': 'No bills',
+    'ค้างบางส่วน': 'Partially Unpaid',
+    'ยังไม่มีรายชื่อสมาชิก': 'No members found',
+    'เลือกสมาชิกเพื่อเปิดใช้งาน ปิดใช้งาน หรือลบถาวรได้ การลบจะผ่านการตรวจสอบประวัติการเงินจากฐานข้อมูลก่อนเสมอ': 'Select members to activate, deactivate, or permanently delete. Deletion is always checked against financial records in the database.',
+    'ข้อมูลย้อนหลัง': 'Historical Records',
+    'บันทึกข้อมูลอ้างอิงย้อนหลังสำเร็จ': 'Historical reference records saved successfully',
+    'ไม่มีชื่อเล่น': 'Nickname is missing',
+    'ค่าบริการไม่ถูกต้อง': 'Invalid monthly fee',
+    'วันครบกำหนดต้องเป็น 1–31': 'Due day must be between 1 and 31',
+    'มีชื่อซ้ำในบัญชี': 'Duplicate member in this account',
+    'ชื่อซ้ำในไฟล์': 'Duplicate name in the file',
+    'ไม่พบข้อมูลในไฟล์ หรือหัวคอลัมน์ไม่ตรงกับไฟล์ตัวอย่าง': 'No data found or column headers do not match the template',
+    'อ่านไฟล์ไม่สำเร็จ': 'Unable to read file',
+    'นำเข้าสมาชิกจากไฟล์': 'Import Members from File',
+    'รองรับ Excel (.xlsx) และ CSV · ข้อมูลจะเข้าเฉพาะบัญชีที่เข้าสู่ระบบ': 'Supports Excel (.xlsx) and CSV · Data will be imported only into the signed-in account',
+    'ดาวน์โหลดไฟล์ตัวอย่าง': 'Download Template',
+    'เลือกไฟล์ Excel / CSV': 'Choose Excel / CSV File',
+    'ผลตรวจ': 'Validation',
+    'พร้อมนำเข้า': 'Ready to Import',
+    'สมาชิกที่นำเข้าจะเริ่มคิดค่าบริการตั้งแต่รอบเดือนถัดไป และจะไม่สร้างประวัติชำระเงินย้อนหลัง': 'Imported members will be billed starting next month. No historical payment records will be created.',
+    'กำลังนำเข้า…': 'Importing…',
+    'ไม่มีข้อมูลสมาชิก': 'No member data',
+    'ไม่พบอีเมล': 'Email not found',
+    'โปรไฟล์ของฉัน': 'My Profile',
+    'ข้อมูลบัญชีที่กำลังใช้งาน': 'Current account information',
+    'ชื่อผู้ใช้': 'Username',
+    'อีเมลที่เข้าสู่ระบบ': 'Signed-in Email',
+    'ปิดเมนู': 'Close Menu',
+    'เปิดเมนู': 'Open Menu',
+    'ดูโปรไฟล์ของฉัน': 'View My Profile',
+    'ปิดโปรไฟล์': 'Close Profile',
+    'ความปลอดภัย': 'Security',
+    'เปลี่ยน PIN': 'Change PIN',
+    'ปลดล็อก Monthly Income Manager': 'Unlock Monthly Income Manager',
+    'ยืนยันตัวตนเพื่อเข้าใช้งานข้อมูลของคุณ': 'Authenticate to access your data',
+    'ใช้ Face ID, Touch ID หรือลายนิ้วมือ': 'Use Face ID, Touch ID, or fingerprint',
+    'ยืนยันตัวตนไม่สำเร็จ คุณสามารถใช้ PIN 6 หลักแทนได้': 'Authentication failed. You can use your 6-digit PIN instead.',
+    'กรุณากำหนด PIN เป็นตัวเลข 6 หลัก': 'Please set a 6-digit PIN',
+    'PIN ทั้งสองช่องไม่ตรงกัน': 'The PIN entries do not match',
+    'กรุณากรอก PIN 6 หลัก': 'Please enter your 6-digit PIN',
+    'PIN ไม่ถูกต้อง กรุณาลองอีกครั้ง': 'Incorrect PIN. Please try again.',
+    'ตรวจสอบ PIN ไม่สำเร็จ กรุณาลองใหม่': 'Unable to verify PIN. Please try again.',
+    'บันทึก PIN ใน Secure Storage ไม่สำเร็จ กรุณาลองอีกครั้ง': 'Unable to save PIN to Secure Storage. Please try again.',
+    'เปิดใช้การยืนยันตัวตน': 'Enable Authentication',
+    'ยืนยันตัวตนเพื่อเปิดใช้การปลดล็อกแอป': 'Authenticate to enable app unlocking',
+    'Face ID, Touch ID หรือลายนิ้วมือ': 'Face ID, Touch ID, or fingerprint',
+    'ยังเปิดใช้ Biometric ไม่สำเร็จ คุณสามารถใช้ PIN และเปิด Biometric ภายหลังได้': 'Unable to enable biometrics. You can use a PIN and enable biometrics later.',
+    'PIN ใหม่ต้องเป็นตัวเลข 6 หลัก': 'New PIN must contain 6 digits',
+    'PIN ใหม่ทั้งสองช่องไม่ตรงกัน': 'The new PIN entries do not match',
+    'PIN ใหม่ต้องไม่ซ้ำกับ PIN ปัจจุบัน': 'The new PIN must differ from the current PIN',
+    'เปลี่ยน PIN เรียบร้อยแล้ว': 'PIN changed successfully',
+    'เปลี่ยน PIN ไม่สำเร็จ กรุณาลองอีกครั้ง': 'Unable to change PIN. Please try again.',
+    'ออกจากระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง': 'Unable to sign out. Check your internet connection and try again.',
+    'ตั้งค่าความปลอดภัยและเปลี่ยน PIN': 'Security settings and change PIN',
+    'กรอก PIN 6 หลักที่ใช้ปลดล็อกแอปบนอุปกรณ์นี้ ไม่ใช่รหัสผ่านอีเมล จากนั้นจึงตั้ง PIN ใหม่': 'Enter the 6-digit PIN used to unlock this app on this device, not your email password. Then set a new PIN.',
+    'PIN ปัจจุบัน (รหัสเดิมที่ใช้เข้าแอป)': 'Current PIN',
+    'PIN ใหม่': 'New PIN',
+    'อีเมลหรือรหัสผ่านไม่ถูกต้อง': 'Invalid email or password',
+    'กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ': 'Please verify your email before signing in',
+    'ไม่สามารถสมัครบัญชีด้วยข้อมูลนี้ได้': 'Unable to register with these details',
+    'รหัสผ่านไม่ปลอดภัยหรือสั้นเกินไป': 'Password is too weak or too short',
+    'รูปแบบอีเมลไม่ถูกต้อง': 'Invalid email format',
+    'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่': 'Too many requests. Please wait and try again.',
+    'ลิงก์หมดอายุหรือไม่ถูกต้อง กรุณาขอลิงก์ใหม่': 'The link has expired or is invalid. Please request a new link.',
+    'เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง': 'An error occurred. Please try again.',
+    'รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร': 'Password must be at least 8 characters',
+    'รหัสผ่านทั้งสองช่องไม่ตรงกัน': 'The passwords do not match',
+    'สร้างบัญชีสำเร็จ กำลังเข้าสู่ระบบ': 'Account created successfully. Signing in...',
+    'สร้างบัญชีแล้ว กรุณาตรวจสอบอีเมลเพื่อยืนยันบัญชีก่อนเข้าสู่ระบบ': 'Account created. Please check your email to verify your account before signing in.',
+    'กรุณากรอกอีเมลก่อน': 'Please enter your email',
+    'หากอีเมลนี้มีบัญชีอยู่ ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่ให้': 'If an account exists for this email, a password reset link will be sent.',
+    'เปลี่ยนรหัสผ่านสำเร็จ กรุณาเข้าสู่ระบบด้วยรหัสผ่านใหม่': 'Password changed successfully. Please sign in with your new password.',
+    'บันทึกไม่สำเร็จ': 'Save failed',
+    'เกิดข้อผิดพลาดระหว่างนำเข้าสมาชิก': 'An error occurred while importing members',
+    'วันครบกำหนดประจำเดือน': 'Monthly Due Day',
+    'ชื่อ': 'Name',
+    'ค่าบริการ': 'Monthly Fee',
+    'นำเข้าได้': 'Valid for import',
+    'มีปัญหา': 'Issues',
+    'ไม่มีรายการรับชำระ': 'No payment records',
+    'ข้อมูลเปรียบเทียบก่อนและหลัง': 'Before-and-after comparison',
 };
 
 export function translateVisibleText(value: string, language: Language): string {
@@ -672,6 +793,30 @@ export function translateVisibleText(value: string, language: Language): string 
     if (match) return `${leading}Showing data from ${match[1]} to ${match[2]}${trailing}`;
     match = core.match(/^(.+) ถึง (.+)$/);
     if (match) return `${leading}${match[1]} to ${match[2]}${trailing}`;
+
+    match = core.match(/^เกินกำหนด (\d+) บิล$/);
+    if (match) return `${leading}${match[1]} overdue bills${trailing}`;
+    match = core.match(/^ยังไม่ชำระ (\d+) บิล$/);
+    if (match) return `${leading}${match[1]} unpaid bills${trailing}`;
+    match = core.match(/^ค้างบางส่วน (\d+) บิล$/);
+    if (match) return `${leading}${match[1]} partially paid bills${trailing}`;
+    match = core.match(/^ปิดใช้งาน \((\d+)\)$/);
+    if (match) return `${leading}Deactivate (${match[1]})${trailing}`;
+    match = core.match(/^เปิดใช้งาน \((\d+)\)$/);
+    if (match) return `${leading}Activate (${match[1]})${trailing}`;
+    match = core.match(/^ลบถาวร \((\d+)\)$/);
+    if (match) return `${leading}Delete Permanently (${match[1]})${trailing}`;
+    match = core.match(/^นำเข้า (\d+) รายการ$/);
+    if (match) return `${leading}Import ${match[1]} items${trailing}`;
+    match = core.match(/^พบ (\d+) รายการ · นำเข้าได้ (\d+) รายการ · มีปัญหา (\d+)$/);
+    if (match) return `${leading}${match[1]} items found · ${match[2]} valid · ${match[3]} issues${trailing}`;
+    match = core.match(/^(\d+) รายชื่อ · ข้อมูลจากฐานข้อมูล$/);
+    if (match) return `${leading}${match[1]} members · Database records${trailing}`;
+    match = core.match(/^บันทึกข้อมูลอ้างอิงย้อนหลังสำเร็จ (\d+) เดือน \(ไม่กระทบยอดจริง\)$/);
+    if (match) return `${leading}Successfully saved ${match[1]} months of historical reference data (actual balances are unaffected)${trailing}`;
+    match = core.match(/^นำเข้าสำเร็จ (\d+) รายการ ไม่สำเร็จ (\d+) รายการ/);
+    if (match) return `${leading}Imported ${match[1]} items; ${match[2]} failed${trailing}`;
+
     return value;
 }
 

@@ -1077,3 +1077,122 @@
         width: 100%;
     }
 }
+
+
+/* Distinct activity cards */
+.activity-item {
+    margin: 6px 8px;
+    border: 1px solid transparent;
+    border-radius: 13px;
+    overflow: hidden;
+}
+
+.activity-item-payments {
+    background: #f0faf5;
+    border-color: #d4eee0;
+}
+
+.activity-item-members {
+    background: #f1f5ff;
+    border-color: #dbe5ff;
+}
+
+.activity-item-bills {
+    background: #fff8eb;
+    border-color: #f5e6c6;
+}
+
+.activity-item-settings {
+    background: #f7f2ff;
+    border-color: #e8dcff;
+}
+
+.activity-item-other {
+    background: #f2f5f8;
+    border-color: #e0e6ed;
+}
+
+.activity-item-payments .activity-item-main:hover {
+    background: #e5f6ed;
+}
+
+.activity-item-members .activity-item-main:hover {
+    background: #e7edff;
+}
+
+.activity-item-bills .activity-item-main:hover {
+    background: #fff0d7;
+}
+
+.activity-item-settings .activity-item-main:hover {
+    background: #eee5ff;
+}
+
+.activity-item-other .activity-item-main:hover {
+    background: #e8edf3;
+}
+
+/* Cancelled payment is always red */
+.activity-item-payments:has(.activity-icon.is-voided) {
+    background: #fff1f2;
+    border-color: #f5d1d6;
+}
+
+.activity-item-payments:has(.activity-icon.is-voided) .activity-item-main:hover {
+    background: #ffe5e8;
+}
+
+/* Dark theme activity cards */
+[data-theme='dark'] .activity-item-payments {
+    background: #1b342f;
+    border-color: #2b5147;
+}
+
+[data-theme='dark'] .activity-item-members {
+    background: #202f4c;
+    border-color: #354b72;
+}
+
+[data-theme='dark'] .activity-item-bills {
+    background: #3b3021;
+    border-color: #5b4930;
+}
+
+[data-theme='dark'] .activity-item-settings {
+    background: #302944;
+    border-color: #4b3c68;
+}
+
+[data-theme='dark'] .activity-item-other {
+    background: #293545;
+    border-color: #3b4a5e;
+}
+
+[data-theme='dark'] .activity-item-payments .activity-item-main:hover {
+    background: #24443b;
+}
+
+[data-theme='dark'] .activity-item-members .activity-item-main:hover {
+    background: #2a3b5e;
+}
+
+[data-theme='dark'] .activity-item-bills .activity-item-main:hover {
+    background: #4a3a27;
+}
+
+[data-theme='dark'] .activity-item-settings .activity-item-main:hover {
+    background: #3b3155;
+}
+
+[data-theme='dark'] .activity-item-other .activity-item-main:hover {
+    background: #344357;
+}
+
+[data-theme='dark'] .activity-item-payments:has(.activity-icon.is-voided) {
+    background: #482832;
+    border-color: #713b48;
+}
+
+[data-theme='dark'] .activity-item-payments:has(.activity-icon.is-voided) .activity-item-main:hover {
+    background: #59313d;
+}

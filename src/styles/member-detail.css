@@ -493,3 +493,247 @@
         min-width: 105px;
     }
 }
+
+
+/* Future bill status */
+.member-detail-status.not-due {
+    color: #087e91;
+    background: #dff8fc;
+    border: 1px solid #a8e8f0;
+}
+
+
+[data-theme='dark'] .member-detail-status.not-due {
+    color: #8ce8f3;
+    background: #16404a;
+    border-color: #28616c;
+}
+
+
+/* Distinct bill cards by payment status - light theme */
+.member-detail-bill.status-paid {
+    background: #f0faf4;
+    border: 1px solid #a8dfbf;
+}
+.member-detail-bill.status-partial {
+    background: #fff8eb;
+    border: 1px solid #f2cf8c;
+}
+.member-detail-bill.status-unpaid {
+    background: #f5f1ff;
+    border: 1px solid #cbb9f5;
+}
+.member-detail-bill.status-overdue {
+    background: #fff1f1;
+    border: 1px solid #f0b4b8;
+}
+.member-detail-bill.status-not-due {
+    background: #eaf9fc;
+    border: 1px solid #9bdde7;
+}
+
+.member-detail-status.paid {
+    color: #12683e;
+    background: #ccefd9;
+    border: 1px solid #8ed2aa;
+}
+.member-detail-status.partial {
+    color: #854900;
+    background: #ffe6b8;
+    border: 1px solid #efc36d;
+}
+.member-detail-status.unpaid {
+    color: #5934a3;
+    background: #e7dcff;
+    border: 1px solid #c4aaf4;
+}
+.member-detail-status.overdue {
+    color: #a51f2b;
+    background: #ffdadd;
+    border: 1px solid #f1a7ad;
+}
+.member-detail-status.not-due {
+    color: #087486;
+    background: #c9f0f5;
+    border: 1px solid #8bd8e3;
+}
+
+/* Distinct bill cards by payment status - dark theme */
+[data-theme='dark'] .member-detail-bill.status-paid {
+    background: #193b2d;
+    border-color: #397957;
+}
+[data-theme='dark'] .member-detail-bill.status-partial {
+    background: #44351f;
+    border-color: #80602e;
+}
+[data-theme='dark'] .member-detail-bill.status-unpaid {
+    background: #35294e;
+    border-color: #7055a5;
+}
+[data-theme='dark'] .member-detail-bill.status-overdue {
+    background: #48252c;
+    border-color: #91434e;
+}
+[data-theme='dark'] .member-detail-bill.status-not-due {
+    background: #173b43;
+    border-color: #34717d;
+}
+
+[data-theme='dark'] .member-detail-status.paid {
+    color: #a5efc1;
+    background: #24563d;
+    border-color: #397957;
+}
+[data-theme='dark'] .member-detail-status.partial {
+    color: #ffda99;
+    background: #60451f;
+    border-color: #80602e;
+}
+[data-theme='dark'] .member-detail-status.unpaid {
+    color: #ddcaff;
+    background: #49366d;
+    border-color: #7055a5;
+}
+[data-theme='dark'] .member-detail-status.overdue {
+    color: #ffb5bb;
+    background: #632e38;
+    border-color: #91434e;
+}
+[data-theme='dark'] .member-detail-status.not-due {
+    color: #a0edf5;
+    background: #20515b;
+    border-color: #34717d;
+}
+
+
+/* Add historical entry action in member detail */
+.member-detail-action.history {
+    color: #6546b8;
+    background: #f0eaff;
+    border: 1px solid #d8c9ff;
+}
+
+.member-detail-action.history:hover {
+    background: #e6dcff;
+}
+
+[data-theme='dark'] .member-detail-action.history {
+    color: #d1bcff;
+    background: #352950;
+    border-color: #59427e;
+}
+
+[data-theme='dark'] .member-detail-action.history:hover {
+    background: #423260;
+}
+
+/* ===== MEMBER DETAIL: IMPROVED CONTRAST ===== */
+
+/* Light mode: number panels */
+.member-detail-summary > div,
+.member-detail-amounts {
+    background: #f7faff;
+    border: 1px solid #dce6f3;
+}
+
+.member-detail-summary strong,
+.member-detail-amounts strong {
+    color: #24334d;
+}
+
+/* Action buttons: light mode */
+.member-detail-action.edit {
+    color: #2457c5;
+    background: #edf4ff;
+    border-color: #9bbcf5;
+}
+
+.member-detail-action.edit:hover {
+    background: #dceaff;
+    border-color: #477fe0;
+    color: #1746a5;
+}
+
+.member-detail-action.toggle {
+    color: #a85b08;
+    background: #fff5e8;
+    border-color: #efc17e;
+}
+
+.member-detail-action.toggle:hover {
+    background: #ffebcc;
+    border-color: #d99532;
+    color: #874500;
+}
+
+.member-detail-action.delete {
+    color: #c12f3c;
+    background: #fff0f1;
+    border-color: #efadb3;
+}
+
+.member-detail-action.delete:hover {
+    background: #ffe0e3;
+    border-color: #d94b57;
+    color: #a51f2b;
+}
+
+/* Dark mode: number panels */
+[data-theme='dark'] .member-detail-summary > div,
+[data-theme='dark'] .member-detail-amounts {
+    background: #26364d;
+    border: 1px solid #40536d;
+}
+
+[data-theme='dark'] .member-detail-summary span,
+[data-theme='dark'] .member-detail-amounts span {
+    color: #c3d0e2;
+}
+
+[data-theme='dark'] .member-detail-summary strong,
+[data-theme='dark'] .member-detail-amounts strong {
+    color: #f2f6ff;
+}
+
+[data-theme='dark'] .member-detail-summary .summary-paid {
+    color: #70ddb0;
+}
+
+[data-theme='dark'] .member-detail-summary .summary-remaining {
+    color: #ffc875;
+}
+
+/* Dark mode: action buttons */
+[data-theme='dark'] .member-detail-action.edit {
+    color: #a9c7ff;
+    background: #243b61;
+    border-color: #527fc5;
+}
+
+[data-theme='dark'] .member-detail-action.edit:hover {
+    background: #304e7b;
+    border-color: #83aaff;
+}
+
+[data-theme='dark'] .member-detail-action.toggle {
+    color: #ffd08b;
+    background: #49391f;
+    border-color: #98713b;
+}
+
+[data-theme='dark'] .member-detail-action.toggle:hover {
+    background: #604824;
+    border-color: #d49b4c;
+}
+
+[data-theme='dark'] .member-detail-action.delete {
+    color: #ffabb2;
+    background: #48272f;
+    border-color: #a64d59;
+}
+
+[data-theme='dark'] .member-detail-action.delete:hover {
+    background: #60313b;
+    border-color: #e47783;
+}

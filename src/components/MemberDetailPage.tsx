@@ -20,6 +20,7 @@ type Member = {
     amount: number;
     dueDay: number;
     active: boolean;
+    createdAt: string;
 };
 
 type Bill = {
@@ -181,11 +182,17 @@ export default function MemberDetailPage({
             return { label: 'ชำระครบแล้ว', className: 'paid' };
         }
 
+        const today = new Date().toLocaleDateString('en-CA');
+
+        if (bill.due_date > today) {
+            return { label: 'ยังไม่ถึงกำหนด', className: 'not-due' };
+        }
+
         if (bill.paid > 0) {
             return { label: 'ชำระบางส่วน', className: 'partial' };
         }
 
-        if (bill.due_date < new Date().toLocaleDateString('en-CA')) {
+        if (bill.due_date < today) {
             return { label: 'เกินกำหนด', className: 'overdue' };
         }
 
@@ -221,7 +228,7 @@ export default function MemberDetailPage({
                 </div>
 
                 <div className="member-detail-actions">
-                    <button
+<button
                         type="button"
                         className="member-detail-action edit"
                         onClick={() => onEdit(member)}
@@ -315,7 +322,7 @@ export default function MemberDetailPage({
                                 const status = getStatus(bill);
 
                                 return (
-                                    <article className="member-detail-bill" key={bill.id}>
+                                    <article className={`member-detail-bill status-${status.className}`} key={bill.id}>
                                         <div className="member-detail-bill-head">
                                             <div>
                                                 <h4>{formatMonth(bill.billing_month, language)}</h4>

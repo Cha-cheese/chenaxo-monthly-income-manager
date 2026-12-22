@@ -351,7 +351,7 @@ async function saveRecords() {
     try {
         // ตรวจสอบว่ามีบิลของสมาชิกคนนี้ในเดือนที่เลือกอยู่แล้วหรือไม่
         const { data: existingBills, error: checkError } = await supabase
-            .from('monthly_bills')
+            .from('historical_records')
             .select('billing_month')
             .eq('member_id', memberId)
             .in(
@@ -393,7 +393,7 @@ async function saveRecords() {
         }));
 
         const { data, error: saveError } = await supabase.rpc(
-            'import_historical_payments',
+            'save_historical_records',
             {
                 p_member_id: memberId,
                 p_records: payload,
@@ -405,7 +405,7 @@ async function saveRecords() {
             return;
         }
 
-        setMessage(`บันทึกข้อมูลย้อนหลังสำเร็จ ${data} เดือน`);
+        setMessage(`บันทึกข้อมูลอ้างอิงย้อนหลังสำเร็จ ${data} เดือน (ไม่กระทบยอดจริง)`);
         setRecords([]);
         setMemberId('');
 
@@ -434,8 +434,7 @@ async function saveRecords() {
         <LocalizedContent><section className="history-page">
             <div className="history-heading">
                 <div>
-                    <h2><History size={23} /> ประวัติการรับชำระ</h2>
-                    <p>บันทึกข้อมูลการเรียกเก็บและรับชำระย้อนหลัง</p>
+                    <h2><History size={23} /> ข้อมูลย้อนหลัง</h2>
                 </div>
             </div>
 

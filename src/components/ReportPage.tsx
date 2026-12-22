@@ -449,9 +449,9 @@ export default function ReportPage() {
 
                 await Share.share({
                     title: 'Monthly Income Report',
-                    text: 'รายงานรายรับ Monthly Income Manager',
+                    text: language === 'en' ? 'Monthly Income Manager Report' : 'รายงานรายรับ Monthly Income Manager',
                     url: savedFile.uri,
-                    dialogTitle: 'ส่งออกหรือบันทึกรายงาน Excel',
+                    dialogTitle: language === 'en' ? 'Export or Save Excel Report' : 'ส่งออกหรือบันทึกรายงาน Excel',
                 });
                 return;
             }
@@ -466,7 +466,7 @@ export default function ReportPage() {
             window.setTimeout(() => URL.revokeObjectURL(url), 3000);
         } catch (error) {
             console.error('Excel export failed:', error);
-            alert('ไม่สามารถส่งออก Excel ได้ กรุณาลองอีกครั้ง');
+            alert(language === 'en' ? 'Unable to export Excel. Please try again.' : 'ไม่สามารถส่งออก Excel ได้ กรุณาลองอีกครั้ง');
         }
     };
 
@@ -477,7 +477,7 @@ export default function ReportPage() {
             const element = document.querySelector('.report-page') as HTMLElement | null;
 
             if (!element) {
-                alert('ไม่พบข้อมูลรายงานสำหรับสร้าง PDF');
+                alert(language === 'en' ? 'No report data found to generate the PDF.' : 'ไม่พบข้อมูลรายงานสำหรับสร้าง PDF');
                 return;
             }
 
@@ -607,7 +607,7 @@ export default function ReportPage() {
                 const context = pageCanvas.getContext('2d');
 
                 if (!context) {
-                    throw new Error('ไม่สามารถสร้างภาพ PDF ได้');
+                    throw new Error(language === 'en' ? 'Unable to create the PDF image.' : 'ไม่สามารถสร้างภาพ PDF ได้');
                 }
 
                 context.fillStyle = '#ffffff';
@@ -684,9 +684,9 @@ export default function ReportPage() {
 
                 await Share.share({
                     title: 'Monthly Income Report PDF',
-                    text: 'รายงานรายรับ Monthly Income Manager',
+                    text: language === 'en' ? 'Monthly Income Manager Report' : 'รายงานรายรับ Monthly Income Manager',
                     url: savedFile.uri,
-                    dialogTitle: 'บันทึกหรือแชร์รายงาน PDF',
+                    dialogTitle: language === 'en' ? 'Save or Share PDF Report' : 'บันทึกหรือแชร์รายงาน PDF',
                 });
 
                 return;
@@ -705,7 +705,7 @@ export default function ReportPage() {
             const detail = error instanceof Error
                 ? error.message
                 : String(error);
-            alert(`ไม่สามารถส่งออก PDF ได้: ${detail}`);
+            alert(language === 'en' ? `Unable to export PDF: ${detail}` : `ไม่สามารถส่งออก PDF ได้: ${detail}`);
         }
     };
 

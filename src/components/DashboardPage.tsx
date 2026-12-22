@@ -43,6 +43,7 @@ type ActivityLog = {
 };
 
 type ChartRange = '3' | '6' | '12' | 'all';
+type PaymentRecord = { id: string; amount: number; paid_at: string; method: string | null; nickname: string; surname: string };
 
 type ChartMonth = {
     key: string;
@@ -148,6 +149,15 @@ export default function DashboardPage({
     const [chartRange, setChartRange] = useState<ChartRange>('6');
     const [chartData, setChartData] = useState<ChartMonth[]>([]);
     const [chartLoading, setChartLoading] = useState(true);
+    const [allOutstanding, setAllOutstanding] = useState<Bill[]>([]);
+    const [outstandingLoading, setOutstandingLoading] = useState(true);
+    const [paymentMode, setPaymentMode] = useState<'all' | 'month' | 'range'>('all');
+    const [paymentFrom, setPaymentFrom] = useState(monthKey(new Date()));
+    const [paymentTo, setPaymentTo] = useState(monthKey(new Date()));
+    const [paymentRecords, setPaymentRecords] = useState<PaymentRecord[]>([]);
+    const [paymentTotal, setPaymentTotal] = useState(0);
+    const [paymentsLoading, setPaymentsLoading] = useState(true);
+    const [paymentError, setPaymentError] = useState('');
 
     const now = new Date();
     const today = localDateString(now);
@@ -278,6 +288,118 @@ export default function DashboardPage({
             cancelled = true;
         };
     }, [currentMonthStart]);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadAllOutstanding() {
+            if (!supabase) { setOutstandingLoading(false); return; }
+            setOutstandingLoading(true);
+            try {
+                const allBills: { id: string; member_id: string; amount_due: number; due_date: string }[] = [];
+                for (let offset = 0; ; offset += 1000) {
+                    const { data, error: billError } = await supabase.from('monthly_bills')
+                        .select('id,member_id,amount_due,due_date').order('due_date', { ascending: true })
+                        .range(offset, offset + 999);
+                    if (billError) throw billError;
+                    const page = (data ?? []) as typeof allBills;
+                    allBills.push(...page);
+                    if (page.length < 1000) break;
+                }
+                const paidByBill = new Map<string, number>();
+                for (let offset = 0; offset < allBills.length; offset += 400) {
+                    const ids = allBills.slice(offset, offset + 400).map((bill) => bill.id);
+                    if (!ids.length) continue;
+                    const { data, error: paymentError } = await supabase.from('payments')
+                        .select('bill_id,amount,voided_at').in('bill_id', ids).is('voided_at', null);
+                    if (paymentError) throw paymentError;
+                    (data ?? []).forEach((payment: any) => paidByBill.set(payment.bill_id,
+                        (paidByBill.get(payment.bill_id) ?? 0) + Number(payment.amount)));
+                }
+                const memberIds = [...new Set(allBills.map((bill) => bill.member_id))];
+                const memberMap = new Map<string, { nickname: string; surname: string }>();
+                for (let offset = 0; offset < memberIds.length; offset += 400) {
+                    const ids = memberIds.slice(offset, offset + 400);
+                    const { data, error: memberError } = await supabase.from('members')
+                        .select('id,nickname,surname').in('id', ids);
+                    if (memberError) throw memberError;
+                    (data ?? []).forEach((member: any) => memberMap.set(member.id, member));
+                }
+                const outstanding = allBills.map((bill) => {
+                    const paid = paidByBill.get(bill.id) ?? 0;
+                    const member = memberMap.get(bill.member_id);
+                    return { ...bill, amount_due: Number(bill.amount_due), paid,
+                        remaining: Math.max(0, Number(bill.amount_due) - paid),
+                        nickname: member?.nickname ?? t('dashboardUnknownMember'), surname: member?.surname ?? '' };
+                }).filter((bill) => bill.remaining > 0)
+                  .sort((a, b) => a.due_date.localeCompare(b.due_date));
+                if (!cancelled) setAllOutstanding(outstanding);
+            } catch (err) {
+                if (!cancelled) console.error('Dashboard outstanding balances error:', err);
+            } finally { if (!cancelled) setOutstandingLoading(false); }
+        }
+        void loadAllOutstanding();
+        return () => { cancelled = true; };
+    }, []);
+
+    useEffect(() => {
+        let cancelled = false;
+        async function loadPaymentRecords() {
+            if (!supabase) { setPaymentsLoading(false); return; }
+            setPaymentsLoading(true); setPaymentError('');
+            try {
+                if (paymentMode !== 'all' && (!paymentFrom || (paymentMode === 'range' && (!paymentTo || paymentFrom > paymentTo)))) {
+                    throw new Error(t('dashboardInvalidMonthRange'));
+                }
+                const start = paymentMode !== 'all' ? new Date(`${paymentFrom}-01T00:00:00`) : null;
+                const end = paymentMode !== 'all'
+                    ? new Date(`${paymentMode === 'month' ? paymentFrom : paymentTo}-01T00:00:00`)
+                    : null;
+                if (end) end.setMonth(end.getMonth() + 1);
+
+                const rows: { id: string; bill_id: string; amount: number; paid_at: string; method: string | null }[] = [];
+                for (let offset = 0; ; offset += 1000) {
+                    let query = supabase.from('payments')
+                        .select('id,bill_id,amount,paid_at,method')
+                        .is('voided_at', null);
+
+                    if (start && end) {
+                        query = query.gte('paid_at', start.toISOString()).lt('paid_at', end.toISOString());
+                    }
+
+                    const { data, error: queryError } = await query
+                        .order('paid_at', { ascending: false }).range(offset, offset + 999);
+                    if (queryError) throw queryError;
+                    const page = (data ?? []) as typeof rows; rows.push(...page);
+                    if (page.length < 1000) break;
+                }
+                const billIds = [...new Set(rows.map((row) => row.bill_id))];
+                const billMember = new Map<string, string>();
+                for (let offset = 0; offset < billIds.length; offset += 400) {
+                    const { data, error: billError } = await supabase.from('monthly_bills')
+                        .select('id,member_id').in('id', billIds.slice(offset, offset + 400));
+                    if (billError) throw billError;
+                    (data ?? []).forEach((bill: any) => billMember.set(bill.id, bill.member_id));
+                }
+                const memberIds = [...new Set([...billMember.values()])];
+                const memberNames = new Map<string, { nickname: string; surname: string }>();
+                for (let offset = 0; offset < memberIds.length; offset += 400) {
+                    const { data, error: memberError } = await supabase.from('members')
+                        .select('id,nickname,surname').in('id', memberIds.slice(offset, offset + 400));
+                    if (memberError) throw memberError;
+                    (data ?? []).forEach((member: any) => memberNames.set(member.id, member));
+                }
+                const result = rows.map((row) => {
+                    const member = memberNames.get(billMember.get(row.bill_id) ?? '');
+                    return { ...row, amount: Number(row.amount), nickname: member?.nickname ?? t('dashboardUnknownMember'), surname: member?.surname ?? '' };
+                });
+                if (!cancelled) { setPaymentRecords(result); setPaymentTotal(result.reduce((sum, row) => sum + row.amount, 0)); }
+            } catch (err) {
+                if (!cancelled) { setPaymentRecords([]); setPaymentTotal(0); setPaymentError(err instanceof Error ? err.message : t('dashboardLoadError')); }
+            } finally { if (!cancelled) setPaymentsLoading(false); }
+        }
+        void loadPaymentRecords();
+        return () => { cancelled = true; };
+    }, [paymentMode, paymentFrom, paymentTo, language]);
 
     useEffect(() => {
         let cancelled = false;
@@ -425,15 +547,7 @@ export default function DashboardPage({
         return result;
     }, [bills, today]);
 
-    const upcomingBills = useMemo(() => {
-        const soon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 7);
-        const soonDate = localDateString(soon);
-
-        return bills
-            .filter((bill) => bill.remaining > 0 && bill.due_date <= soonDate)
-            .sort((a, b) => a.due_date.localeCompare(b.due_date))
-            .slice(0, 6);
-    }, [bills]);
+    const upcomingBills = useMemo(() => allOutstanding.slice(0, 6), [allOutstanding]);
 
     const activeMembers = useMemo(
         () => members.filter((member) => member.active),
@@ -657,18 +771,18 @@ export default function DashboardPage({
                 <article className="overview-card">
                     <div className="overview-card-heading">
                         <div>
-                            <h3><CalendarClock size={18} /> {t('dashboardDueToTrack')}</h3>
-                            <p>บิลที่{t('dashboardOverdue')}หรือครบกำหนดภายใน 7 วัน</p>
+                            <h3><CalendarClock size={18} /> {t('dashboardAllOutstandingTitle')}</h3>
+                            <p>{t('dashboardAllOutstandingDescription')}</p>
                         </div>
-                        <span className="overview-count-pill">{upcomingBills.length} {t('dashboardItems')}</span>
+                        <span className="overview-count-pill">{money(allOutstanding.reduce((sum, bill) => sum + bill.remaining, 0))}</span>
                     </div>
 
-                    {loading ? (
+                    {outstandingLoading ? (
                         <div className="overview-list-empty">{t('dashboardLoading')}</div>
-                    ) : upcomingBills.length === 0 ? (
+                    ) : allOutstanding.length === 0 ? (
                         <div className="overview-list-empty">
                             <CircleCheck size={23} />
-                            {t('dashboardNothingToTrack')}
+                            {t('dashboardNoOutstanding')}
                         </div>
                     ) : (
                         <div className="overview-due-list">
@@ -695,16 +809,9 @@ export default function DashboardPage({
                             })}
                         </div>
                     )}
-
-                    <button
-                        type="button"
-                        className="overview-text-link"
-                        onClick={onQuickPay}
-                    >
-                        {t('dashboardGoRecordPayment')}
-                        <ArrowUpRight size={15} />
-                    </button>
                 </article>
+
+
 
                 <article className="overview-card">
                     <div className="overview-card-heading">

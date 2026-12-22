@@ -1036,3 +1036,53 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* Unified history and member navigation buttons */
+.history-add-button,
+.history-save-button,
+.member-detail-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    min-height: 44px;
+    padding: 10px 17px;
+    border: 1px solid #d9def5;
+    border-radius: 11px;
+    background: #eef1ff;
+    color: #4d5fd0;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.history-add-button:hover,
+.history-save-button:hover:not(:disabled),
+.member-detail-back:hover {
+    background: #e2e7ff;
+    border-color: #aebaf3;
+    transform: translateY(-1px);
+}
+
+.history-save-button:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+    transform: none;
+}
+
+[data-theme='dark'] .history-add-button,
+[data-theme='dark'] .history-save-button,
+[data-theme='dark'] .member-detail-back {
+    background: #293653;
+    color: #c5d0ff;
+    border-color: #465779;
+}
+
+[data-theme='dark'] .history-add-button:hover,
+[data-theme='dark'] .history-save-button:hover:not(:disabled),
+[data-theme='dark'] .member-detail-back:hover {
+    background: #354568;
+    border-color: #7187c2;
+}

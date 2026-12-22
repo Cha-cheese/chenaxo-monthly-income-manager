@@ -577,3 +577,28 @@
 [data-theme='dark'] .quick-pay-footer {
     border-color: #465570;
 }
+
+[data-theme='dark'] .table-wrap th {
+    color: #e3e9f5;
+    background: #26344a;
+    border-bottom-color: #40506a;
+}
+[data-theme='dark'] .member-payment-status.overdue { color: #ffb4bc; background: #542b36; }
+[data-theme='dark'] .member-payment-status.unpaid { color: #ffd18b; background: #503b25; }
+[data-theme='dark'] .member-payment-status.partial { color: #d2bdff; background: #3e315d; }
+[data-theme='dark'] .member-payment-status.paid { color: #9be0bb; background: #204637; }
+[data-theme='dark'] .member-payment-status.neutral { color: #c1ccdc; background: #344258; }
+
+
+/* Future bill status - dark theme */
+[data-theme='dark'] .bill-not-due {
+    color: #8ce8f3;
+    background: #16404a;
+    border-color: #28616c;
+}
+
+[data-theme='dark'] .member-payment-status.not-due {
+    color: #8ce8f3;
+    background: #16404a;
+    border: 1px solid #28616c;
+}

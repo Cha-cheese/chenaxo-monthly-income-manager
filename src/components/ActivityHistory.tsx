@@ -665,7 +665,7 @@ export default function ActivityHistory() {
                             const changes = getChangedFields(log);
 
                             return (
-                                <article className="activity-item" key={log.id}>
+                                <article className={`activity-item activity-item-${log.category}`} key={log.id}>
                                     <button
                                         type="button"
                                         className="activity-item-main"

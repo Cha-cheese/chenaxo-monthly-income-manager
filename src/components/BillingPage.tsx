@@ -64,6 +64,10 @@ function getStatus(bill: Bill) {
         return { label: 'ชำระครบ', className: 'bill-paid' };
     }
 
+    if (bill.due_date > localDateString()) {
+        return { label: 'ยังไม่ถึงกำหนด', className: 'bill-not-due' };
+    }
+
     if (bill.paid > 0) {
         return { label: 'ชำระบางส่วน', className: 'bill-partial' };
     }

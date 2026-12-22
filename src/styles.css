@@ -1601,3 +1601,58 @@ html {
         min-width: 0;
     }
 }
+
+/* Dashboard payment record filters */
+.overview-payment-filters {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 12px 0 14px;
+}
+.overview-payment-filters label {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    color: var(--text-secondary, #64748b);
+    font-size: 12px;
+    font-weight: 600;
+}
+.overview-payment-filters select,
+.overview-payment-filters input {
+    min-height: 38px;
+    padding: 7px 10px;
+    border: 1px solid var(--border-color, #dbe1ea);
+    border-radius: 9px;
+    background: var(--surface, #fff);
+    color: var(--text-primary, #172033);
+    font: inherit;
+}
+.overview-payment-total {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border-radius: 10px;
+    background: var(--surface-secondary, #f5f7fb);
+    color: var(--text-secondary, #64748b);
+    font-size: 13px;
+}
+.overview-payment-total strong {
+    color: var(--text-primary, #172033);
+    font-size: 18px;
+    font-weight: 750;
+}
+.overview-payment-amount {
+    margin-left: auto;
+    white-space: nowrap;
+    color: var(--success, #16845b);
+}
+@media (max-width: 600px) {
+    .overview-payment-filters { align-items: stretch; }
+    .overview-payment-filters label { flex: 1 1 130px; }
+    .overview-payment-filters input,
+    .overview-payment-filters select { width: 100%; min-width: 0; }
+}
