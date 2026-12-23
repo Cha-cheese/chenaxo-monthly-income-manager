@@ -5,7 +5,6 @@ import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import {
     authenticateWithWebAuthn,
     isWebAuthnAvailable,
-    isWebAuthnPlatformAuthenticatorAvailable,
     listWebAuthnCredentials,
     registerWebAuthnCredential,
 } from '../lib/webauthn';
@@ -177,7 +176,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 await NativeBiometric.verifyIdentity({
                     title: 'ปลดล็อก Monthly Income Manager',
                     reason: 'ยืนยันตัวตนเพื่อเข้าใช้งานข้อมูลของคุณ',
-                    subtitle: 'ใช้วิธียืนยันตัวตนที่อุปกรณ์รองรับ',
+                    subtitle: 'ใช้ Face ID, Touch ID หรือวิธีที่อุปกรณ์รองรับ',
                     useFallback: false,
                     maxAttempts: 1
                 });
@@ -213,7 +212,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                         );
                     }
                 } else {
-                    setBiometricAvailable(await isWebAuthnPlatformAuthenticatorAvailable());
+                    setBiometricAvailable(isWebAuthnAvailable());
                 }
 
                 const pinSaved = await hasStoredCredential(pinServer);
@@ -367,7 +366,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 await NativeBiometric.verifyIdentity({
                     title: 'เปิดใช้การยืนยันตัวตน',
                     reason: 'ยืนยันตัวตนเพื่อเปิดใช้การปลดล็อกแอป',
-                    subtitle: 'วิธียืนยันตัวตนทางชีวมิติที่อุปกรณ์รองรับ',
+                    subtitle: 'ใช้ Face ID, Touch ID หรือวิธีที่อุปกรณ์รองรับ',
                     useFallback: false,
                     maxAttempts: 1
                 });
@@ -375,9 +374,6 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             } else {
                 if (!isWebAuthnAvailable()) {
                     throw new Error('เบราว์เซอร์นี้ไม่รองรับ WebAuthn หรือไม่ได้ใช้งาน HTTPS');
-                }
-                if (!(await isWebAuthnPlatformAuthenticatorAvailable())) {
-                    throw new Error('อุปกรณ์นี้ไม่พบ Platform Authenticator ที่รองรับ');
                 }
                 await registerWebAuthnCredential('This device');
             }
@@ -387,7 +383,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             setScreen('unlocked');
         } catch (biometricError) {
             console.error('Unable to enable biometric:', biometricError);
-            setError('ยังเปิดใช้การยืนยันตัวตนไม่สำเร็จ คุณสามารถใช้ PIN และเปิดใช้งานภายหลังได้');
+            setError('ยังลงทะเบียน Face ID / Touch ID หรือ Passkey ไม่สำเร็จ คุณสามารถใช้ PIN และลองอีกครั้งภายหลังได้');
         } finally {
             setBusy(false);
         }
@@ -576,18 +572,18 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                             <p className="mobile-lock-description">กรอก PIN 6 หลักที่ใช้ปลดล็อกแอปบนอุปกรณ์นี้ ไม่ใช่รหัสผ่านอีเมล จากนั้นจึงตั้ง PIN ใหม่</p>
 
                             <div className="mobile-lock-settings-divider" />
-                            <h3>การปลดล็อกด้วย Biometric</h3>
+                            <h3>การปลดล็อกด้วย Face ID / Touch ID</h3>
                             {biometricEnabled ? (
-                                <p className="mobile-lock-description">เปิดใช้ Biometric / Passkey แล้ว คุณสามารถใช้วิธีนี้หรือ PIN เพื่อปลดล็อกแอปได้</p>
-                            ) : biometricAvailable ? (
+                                <p className="mobile-lock-description">เปิดใช้ Face ID / Touch ID หรือ Passkey แล้ว คุณสามารถใช้วิธีนี้หรือ PIN เพื่อปลดล็อกแอปได้</p>
+                            ) : isWebAuthnAvailable() ? (
                                 <>
-                                    <p className="mobile-lock-description">เพิ่มวิธียืนยันตัวตนทางชีวมิติหรือ Passkey ที่อุปกรณ์นี้รองรับ เพื่อใช้ปลดล็อกแทน PIN ได้</p>
+                                    <p className="mobile-lock-description">ลงทะเบียน Face ID / Touch ID หรือ Passkey บนอุปกรณ์นี้ เพื่อใช้ปลดล็อกแทน PIN ได้</p>
                                     <button className="mobile-lock-primary" type="button" onClick={() => void enableBiometric()} disabled={busy}>
-                                        {busy ? 'กำลังลงทะเบียน…' : 'เปิดใช้ Biometric บนอุปกรณ์นี้'}
+                                        {busy ? 'กำลังลงทะเบียน…' : 'เปิดใช้งาน Face ID / Touch ID'}
                                     </button>
                                 </>
                             ) : (
-                                <p className="mobile-lock-description">อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Biometric / Passkey หรือจำเป็นต้องใช้งานผ่าน HTTPS</p>
+                                <p className="mobile-lock-description">อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Passkey หรือจำเป็นต้องใช้งานผ่าน HTTPS</p>
                             )}
 
                             <div className="mobile-lock-settings-divider" />
@@ -651,7 +647,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                         {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                         <button className="mobile-lock-primary" type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก PIN'}</button>
                     </form>
-                    <p className="mobile-lock-footnote">{native ? 'PIN จะถูกเก็บใน Secure Storage ของอุปกรณ์' : 'PIN จะถูกจัดเก็บเป็น Salt และ Hash ในเบราว์เซอร์'} ไม่เก็บ PIN เป็นข้อความธรรมดา</p>
+
                 </section>
             </main>
             </LocalizedContent>
@@ -665,10 +661,10 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-biometric-icon">◎</div>
                     <p className="mobile-lock-eyebrow">เพิ่มความสะดวกและความปลอดภัย</p>
-                    <h1>เปิดใช้ Biometric?</h1>
-                    <p className="mobile-lock-description">{native ? 'ใช้วิธียืนยันตัวตนที่อุปกรณ์รองรับ' : 'ใช้ Passkey ผ่าน Face ID, Touch ID, Windows Hello หรือวิธียืนยันตัวตนที่อุปกรณ์และเบราว์เซอร์รองรับ'} เพื่อปลดล็อกแอป โดยยังใช้ PIN 6 หลักเป็นวิธีสำรองได้</p>
+                    <h1>เปิดใช้งาน Face ID / Touch ID?</h1>
+                    <p className="mobile-lock-description">{native ? 'ใช้ Face ID, Touch ID หรือวิธีที่อุปกรณ์รองรับ' : 'ใช้ Passkey ผ่าน Face ID, Touch ID, Windows Hello หรือวิธียืนยันตัวตนที่อุปกรณ์และเบราว์เซอร์รองรับ'} เพื่อปลดล็อกแอป โดยยังใช้ PIN 6 หลักเป็นวิธีสำรองได้</p>
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
-                    <button className="mobile-lock-primary" type="button" onClick={enableBiometric} disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'เปิดใช้ Biometric'}</button>
+                    <button className="mobile-lock-primary" type="button" onClick={enableBiometric} disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'เปิดใช้งาน Face ID / Touch ID'}</button>
                     <button className="mobile-lock-secondary" type="button" onClick={() => setScreen('unlocked')} disabled={busy}>ใช้ PIN อย่างเดียวก่อน</button>
                 </section>
             </main>
@@ -684,7 +680,9 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 <p className="mobile-lock-eyebrow">MONTHLY INCOME MANAGER</p>
                 <h1>ปลดล็อกแอป</h1>
                 <p className="mobile-lock-description">ยืนยันตัวตนเพื่อเข้าถึงข้อมูลรายรับของคุณ</p>
-                {biometricEnabled && <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Biometric / Passkey</button>}
+                {biometricEnabled ? (
+                    <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Face ID / Touch ID</button>
+                ) : null}
                 <form onSubmit={unlockWithPin} className="mobile-lock-form">
                     <label htmlFor="mobile-pin-unlock">PIN 6 หลัก</label>
                     <input ref={pinInputRef} id="mobile-pin-unlock" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="current-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />

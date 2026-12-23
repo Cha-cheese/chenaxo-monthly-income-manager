@@ -192,6 +192,7 @@ export default function App() {
     const [due, setDue] = useState('');
 
     const [session, setSession] = useState<any>(null);
+    const [authInitializing, setAuthInitializing] = useState(true);
 
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
@@ -223,12 +224,20 @@ export default function App() {
     // ==============================
 
    useEffect(() => {
-        if (!supabase) return;
+        if (!supabase) {
+            setAuthInitializing(false);
+            return;
+        }
+
+        let active = true;
 
         const {
             data: { subscription }
         } = supabase.auth.onAuthStateChange((event, newSession) => {
+            if (!active) return;
+
             setSession(newSession);
+            setAuthInitializing(false);
 
             if (event === 'PASSWORD_RECOVERY') {
                 setAuthMode('update-password');
@@ -239,15 +248,28 @@ export default function App() {
             }
         });
 
-        supabase.auth.getSession().then(({ data, error }) => {
-            if (error) {
-                console.error('Get session error:', error);
-                return;
-            }
-            setSession(data.session);
-        });
+        supabase.auth.getSession()
+            .then(({ data, error }) => {
+                if (!active) return;
 
-        return () => subscription.unsubscribe();
+                if (error) {
+                    console.error('Get session error:', error);
+                    return;
+                }
+
+                setSession(data.session);
+            })
+            .catch(error => {
+                if (active) console.error('Get session error:', error);
+            })
+            .finally(() => {
+                if (active) setAuthInitializing(false);
+            });
+
+        return () => {
+            active = false;
+            subscription.unsubscribe();
+        };
     }, []);
 
     async function login(e: React.FormEvent) {
@@ -286,7 +308,7 @@ export default function App() {
             const { data, error } = await supabase.auth.signUp({
                 email: email.trim(),
                 password,
-                options: { emailRedirectTo: window.location.origin }
+                options: { emailRedirectTo: "https://chenaxo.pages.dev/" }
             });
             if (error) throw error;
 
@@ -332,7 +354,7 @@ export default function App() {
         setLoading(true); setAuthError(''); setAuthNotice('');
         try {
             const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-                redirectTo: `${window.location.origin}/`
+                redirectTo: "https://chenaxo.pages.dev/"
             });
             if (error) throw error;
             setAuthNotice(
@@ -1144,6 +1166,22 @@ async function confirmSaveMember() {
                         <h1>ไม่พบการตั้งค่า Supabase</h1>
                         <p className="muted">
                             กรุณาตรวจสอบการตั้งค่าเชื่อมต่อระบบ แล้วลองใหม่อีกครั้ง
+                        </p>
+                    </div>
+                </main>
+            </LocalizedContent>
+        );
+    }
+
+    if (authInitializing) {
+        return (
+            <LocalizedContent>
+                <main className="login-wrap">
+                    <div className="login-card">
+                        <p className="muted" role="status">
+                            {language === 'th'
+                                ? 'กำลังตรวจสอบการเข้าสู่ระบบ…'
+                                : 'Checking your session…'}
                         </p>
                     </div>
                 </main>
