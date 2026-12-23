@@ -8,65 +8,21 @@ import {
     listWebAuthnCredentials,
     registerWebAuthnCredential,
 } from '../lib/webauthn';
+import { accountPin, recoverAccountPin } from '../lib/accountPin';
 import '../styles/mobile-app-lock.css';
 import { LocalizedContent } from '../i18n';
 
 type Screen = 'checking' | 'setup' | 'enable-biometric' | 'locked' | 'unlocked';
 type Props = PropsWithChildren<{
     userId: string;
+    email: string;
     onLogout: () => Promise<void> | void;
 }>;
 
-const PBKDF2_ITERATIONS = 310_000;
-const PIN_LENGTH = 6;
 
-function bytesToHex(bytes: Uint8Array): string {
-    return Array.from(bytes, (value) => value.toString(16).padStart(2, '0')).join('');
-}
-
-function hexToBytes(hex: string): Uint8Array {
-    const result = new Uint8Array(hex.length / 2);
-    for (let index = 0; index < result.length; index += 1) {
-        result[index] = Number.parseInt(hex.slice(index * 2, index * 2 + 2), 16);
-    }
-    return result;
-}
-
-async function hashPin(pin: string, saltHex: string): Promise<string> {
-    const key = await crypto.subtle.importKey(
-        'raw',
-        new TextEncoder().encode(pin),
-        'PBKDF2',
-        false,
-        ['deriveBits']
-    );
-    const derived = await crypto.subtle.deriveBits(
-        {
-            name: 'PBKDF2',
-            salt: hexToBytes(saltHex),
-            iterations: PBKDF2_ITERATIONS,
-            hash: 'SHA-256'
-        },
-        key,
-        256
-    );
-    return bytesToHex(new Uint8Array(derived));
-}
-
-function safeEqual(left: string, right: string): boolean {
-    if (left.length !== right.length) return false;
-    let difference = 0;
-    for (let index = 0; index < left.length; index += 1) {
-        difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-    }
-    return difference === 0;
-}
-
-export default function MobileAppLock({ userId, onLogout, children }: Props) {
+export default function MobileAppLock({ userId, email, onLogout, children }: Props) {
     const native = Capacitor.isNativePlatform();
-    const pinServer = `monthly-income-manager:${userId}:pin`;
     const biometricServer = `monthly-income-manager:${userId}:biometric`;
-    const attemptsServer = `monthly-income-manager:${userId}:pin-attempts`;
 
     type StoredCredential = { username: string; password: string };
 
@@ -104,14 +60,6 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         localStorage.setItem(server, JSON.stringify({ username, password }));
     };
 
-    const deleteStoredCredential = async (server: string): Promise<void> => {
-        if (native) {
-            await NativeBiometric.deleteCredentials({ server });
-            return;
-        }
-        localStorage.removeItem(server);
-    };
-
     const [screen, setScreen] = useState<Screen>('checking');
     const [pin, setPin] = useState('');
     const [confirmPin, setConfirmPin] = useState('');
@@ -122,6 +70,10 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     const [lockedUntil, setLockedUntil] = useState(0);
     const [pinSettingsOpen, setPinSettingsOpen] = useState(false);
     const [forgotPinConfirmOpen, setForgotPinConfirmOpen] = useState(false);
+    const [recoveryPassword, setRecoveryPassword] = useState('');
+    const [recoveryNewPin, setRecoveryNewPin] = useState('');
+    const [recoveryConfirmPin, setRecoveryConfirmPin] = useState('');
+    const [recoveryMessage, setRecoveryMessage] = useState('');
     const [currentPin, setCurrentPin] = useState('');
     const [newPin, setNewPin] = useState('');
     const [confirmNewPin, setConfirmNewPin] = useState('');
@@ -138,29 +90,6 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     useEffect(() => {
         biometricEnabledRef.current = biometricEnabled;
     }, [biometricEnabled]);
-
-    const loadAttemptState = useCallback(async () => {
-        try {
-            if (!(await hasStoredCredential(attemptsServer))) {
-                return { attempts: 0, lockUntil: 0 };
-            }
-            const data = await getStoredCredential(attemptsServer);
-            return {
-                attempts: Math.max(0, Number.parseInt(data.username, 10) || 0),
-                lockUntil: Math.max(0, Number.parseInt(data.password, 10) || 0)
-            };
-        } catch {
-            return { attempts: 0, lockUntil: 0 };
-        }
-    }, [attemptsServer, native]);
-
-    const saveAttemptState = useCallback(async (attempts: number, lockUntilValue: number) => {
-        await setStoredCredential(
-            attemptsServer,
-            String(attempts),
-            String(lockUntilValue)
-        );
-    }, [attemptsServer, native]);
 
     const biometricPromptInProgressRef = useRef(false);
 
@@ -185,7 +114,6 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             }
 
             autoPromptedRef.current = true;
-            await saveAttemptState(0, 0);
             setPin('');
             setScreen('unlocked');
         } catch (biometricError) {
@@ -196,7 +124,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             biometricPromptInProgressRef.current = false;
             setBusy(false);
         }
-    }, [native, saveAttemptState]);
+    }, [native]);
     biometricUnlockRef.current = unlockWithBiometric;
 
     useEffect(() => {
@@ -215,18 +143,13 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                     setBiometricAvailable(isWebAuthnAvailable());
                 }
 
-                const pinSaved = await hasStoredCredential(pinServer);
+                const pinStatus = await accountPin('status');
                 if (cancelled) return;
 
-                if (!pinSaved) {
+                if (!pinStatus.hasPin) {
                     hasPinRef.current = false;
                     setScreen('setup');
                     return;
-                }
-
-                const storedPin = await getStoredCredential(pinServer);
-                if (!storedPin.username || !storedPin.password) {
-                    throw new Error('ข้อมูล PIN ไม่สมบูรณ์');
                 }
 
                 hasPinRef.current = true;
@@ -261,7 +184,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
 
         void initialize();
         return () => { cancelled = true; };
-    }, [native, pinServer, biometricServer]);
+    }, [native, biometricServer]);
 
     useEffect(() => {
         if (!native || screen !== 'locked' || !biometricEnabled || autoPromptedRef.current) return;
@@ -341,18 +264,31 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
 
         setBusy(true);
         try {
-            const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
-            const digest = await hashPin(pin, salt);
-            await setStoredCredential(pinServer, salt, digest);
-            await saveAttemptState(0, 0);
+            await accountPin('set', { pin });
             hasPinRef.current = true;
             setPin('');
             setConfirmPin('');
             if (biometricAvailable) setScreen('enable-biometric');
             else setScreen('unlocked');
         } catch (setupError) {
-            console.error('Unable to save app PIN:', setupError);
-            setError(native ? 'บันทึก PIN ใน Secure Storage ไม่สำเร็จ กรุณาลองอีกครั้ง' : 'บันทึก PIN ในเบราว์เซอร์ไม่สำเร็จ กรุณาลองอีกครั้ง');
+            console.error('Unable to set account PIN:', setupError);
+            const message = setupError instanceof Error ? setupError.message : '';
+            if (message.includes('already exists') || message.includes('409')) {
+                try {
+                    const status = await accountPin('status');
+                    if (status.hasPin) {
+                        hasPinRef.current = true;
+                        setScreen('locked');
+                        setPin('');
+                        setConfirmPin('');
+                        setError('บัญชีนี้มี PIN อยู่แล้ว กรุณาใช้ PIN เดิมเพื่อปลดล็อก');
+                        return;
+                    }
+                } catch {
+                    // Keep the generic error below.
+                }
+            }
+            setError(message || 'ตั้ง PIN ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
         } finally {
             setBusy(false);
         }
@@ -396,34 +332,25 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             setError('กรุณากรอก PIN 6 หลัก');
             return;
         }
+
         setBusy(true);
         try {
-            const attemptState = await loadAttemptState();
-            const now = Date.now();
-            if (attemptState.lockUntil > now) {
-                setLockedUntil(attemptState.lockUntil);
-                setError(`ลองใหม่ได้ใน ${Math.ceil((attemptState.lockUntil - now) / 1000)} วินาที`);
-                return;
-            }
-
-            const saved = await getStoredCredential(pinServer);
-            const candidate = await hashPin(pin, saved.username);
-            if (safeEqual(candidate, saved.password)) {
-                await saveAttemptState(0, 0);
-                setPin('');
-                setScreen('unlocked');
-                return;
-            }
-
-            const nextAttempts = attemptState.lockUntil > 0 ? 1 : attemptState.attempts + 1;
-            const nextLockUntil = nextAttempts >= 5 ? now + 60_000 : 0;
-            await saveAttemptState(nextAttempts >= 5 ? 0 : nextAttempts, nextLockUntil);
-            setLockedUntil(nextLockUntil);
+            await accountPin('verify', { pin });
             setPin('');
-            setError(nextLockUntil ? 'PIN ไม่ถูกต้อง ใช้ PIN ผิดครบ 5 ครั้ง กรุณารอ 60 วินาที' : 'PIN ไม่ถูกต้อง กรุณาลองอีกครั้ง');
+            setLockedUntil(0);
+            setScreen('unlocked');
         } catch (unlockError) {
-            console.error('PIN verification failed:', unlockError);
-            setError('ตรวจสอบ PIN ไม่สำเร็จ กรุณาลองใหม่');
+            const message = unlockError instanceof Error ? unlockError.message : '';
+            const retry = (unlockError as Error & { retryAfterSeconds?: number })?.retryAfterSeconds;
+            setPin('');
+            if (retry && retry > 0) {
+                setLockedUntil(Date.now() + retry * 1000);
+                setError(`PIN ผิดครบจำนวนครั้ง กรุณาลองใหม่ใน ${retry} วินาที`);
+            } else if (message.includes('Incorrect PIN')) {
+                setError('PIN ไม่ถูกต้อง กรุณาลองอีกครั้ง');
+            } else {
+                setError(message || 'ตรวจสอบ PIN ไม่สำเร็จ กรุณาลองใหม่');
+            }
         } finally {
             setBusy(false);
         }
@@ -445,7 +372,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         setSettingsMessage('');
 
         if (!/^\d{6}$/.test(currentPin)) {
-            setError(`PIN ปัจจุบันต้องมีตัวเลขครบ ${PIN_LENGTH} หลัก (ใช้ PIN ปลดล็อกแอป ไม่ใช่รหัสผ่านอีเมล)`);
+            setError('PIN ปัจจุบันต้องเป็นตัวเลข 6 หลัก (ไม่ใช่รหัสผ่านอีเมล)');
             return;
         }
         if (!/^\d{6}$/.test(newPin)) {
@@ -463,38 +390,24 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
 
         setBusy(true);
         try {
-            const attemptState = await loadAttemptState();
-            const now = Date.now();
-            if (attemptState.lockUntil > now) {
-                setError(`ลองใหม่ได้ใน ${Math.ceil((attemptState.lockUntil - now) / 1000)} วินาที`);
-                return;
-            }
-
-            const saved = await getStoredCredential(pinServer);
-            const candidate = await hashPin(currentPin, saved.username);
-            if (!safeEqual(candidate, saved.password)) {
-                const nextAttempts = attemptState.lockUntil > 0 ? 1 : attemptState.attempts + 1;
-                const nextLockUntil = nextAttempts >= 5 ? now + 60_000 : 0;
-                await saveAttemptState(nextAttempts >= 5 ? 0 : nextAttempts, nextLockUntil);
-                setError(nextLockUntil
-                    ? 'PIN ปัจจุบันไม่ถูกต้อง ใช้ผิดครบ 5 ครั้ง กรุณารอ 60 วินาที'
-                    : 'PIN ปัจจุบันไม่ถูกต้อง');
-                setCurrentPin('');
-                return;
-            }
-
-            const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
-            const digest = await hashPin(newPin, salt);
-            await setStoredCredential(pinServer, salt, digest);
-            await saveAttemptState(0, 0);
+            await accountPin('change', { pin: currentPin, newPin });
             setCurrentPin('');
             setNewPin('');
             setConfirmNewPin('');
             setPinSettingsOpen(false);
-            setSettingsMessage('เปลี่ยน PIN เรียบร้อยแล้ว');
+            setSettingsMessage('เปลี่ยน PIN ของบัญชีเรียบร้อยแล้ว ทุกอุปกรณ์ใช้ PIN ใหม่ได้ทันที');
         } catch (changeError) {
-            console.error('Unable to change app PIN:', changeError);
-            setError('เปลี่ยน PIN ไม่สำเร็จ กรุณาลองอีกครั้ง');
+            console.error('Unable to change account PIN:', changeError);
+            const message = changeError instanceof Error ? changeError.message : '';
+            const retry = (changeError as Error & { retryAfterSeconds?: number })?.retryAfterSeconds;
+            if (retry && retry > 0) {
+                setError(`กรอก PIN ผิดครบจำนวนครั้ง กรุณารอ ${retry} วินาที`);
+            } else if (message.includes('Incorrect PIN')) {
+                setError('PIN ปัจจุบันไม่ถูกต้อง');
+                setCurrentPin('');
+            } else {
+                setError(message || 'เปลี่ยน PIN ไม่สำเร็จ กรุณาลองอีกครั้ง');
+            }
         } finally {
             setBusy(false);
         }
@@ -503,27 +416,67 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     const openForgotPinConfirmation = () => {
         if (busy) return;
         setError('');
+        setRecoveryMessage('');
+        setRecoveryPassword('');
+        setRecoveryNewPin('');
+        setRecoveryConfirmPin('');
         setPin('');
         setForgotPinConfirmOpen(true);
     };
 
-    const forgotPinAndLogout = async () => {
-        setBusy(true);
+    const cancelPinRecovery = () => {
+        if (busy) return;
+        setForgotPinConfirmOpen(false);
+        setRecoveryPassword('');
+        setRecoveryNewPin('');
+        setRecoveryConfirmPin('');
+        setRecoveryMessage('');
         setError('');
+        setPin('');
+    };
+
+    const recoverPin = async (event: FormEvent<HTMLFormElement>) => {
+        event.preventDefault();
+        if (busy) return;
+
+        setError('');
+        setRecoveryMessage('');
+
+        if (!recoveryPassword) {
+            setError('กรุณากรอกรหัสผ่านบัญชี');
+            return;
+        }
+
+        if (!/^\d{6}$/.test(recoveryNewPin)) {
+            setError('PIN ใหม่ต้องเป็นตัวเลข 6 หลัก');
+            return;
+        }
+
+        if (recoveryNewPin !== recoveryConfirmPin) {
+            setError('PIN ใหม่ทั้งสองช่องไม่ตรงกัน');
+            return;
+        }
+
+        setBusy(true);
         try {
-            // Sign out first. Only clear PIN data after sign-out succeeds.
-            // Keep the existing Biometric / Passkey registration.
-            await onLogout();
+            await recoverAccountPin(email, recoveryPassword, recoveryNewPin);
 
-            await Promise.all([
-                deleteStoredCredential(pinServer).catch(() => undefined),
-                deleteStoredCredential(attemptsServer).catch(() => undefined)
-            ]);
-
-            hasPinRef.current = false;
-        } catch (logoutError) {
-            console.error('Forgot PIN sign-out failed:', logoutError);
-            setError('ออกจากระบบไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองอีกครั้ง');
+            hasPinRef.current = true;
+            setPin('');
+            setRecoveryPassword('');
+            setRecoveryNewPin('');
+            setRecoveryConfirmPin('');
+            setForgotPinConfirmOpen(false);
+            setScreen('locked');
+            setError('');
+            setRecoveryMessage('ตั้ง PIN ใหม่สำเร็จ กรุณาใช้ PIN ใหม่เพื่อปลดล็อก');
+        } catch (recoveryError) {
+            console.error('Account PIN recovery failed:', recoveryError);
+            setError(
+                recoveryError instanceof Error
+                    ? recoveryError.message
+                    : 'กู้คืน PIN ไม่สำเร็จ กรุณาลองอีกครั้ง'
+            );
         } finally {
             setBusy(false);
         }
@@ -569,7 +522,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                                 </div>
                                 <button type="button" className="mobile-lock-settings-close" onClick={closePinSettings} disabled={busy} aria-label="ปิด">×</button>
                             </div>
-                            <p className="mobile-lock-description">กรอก PIN 6 หลักที่ใช้ปลดล็อกแอปบนอุปกรณ์นี้ ไม่ใช่รหัสผ่านอีเมล จากนั้นจึงตั้ง PIN ใหม่</p>
+                            <p className="mobile-lock-description">กรอก PIN 6 หลักของบัญชี ไม่ใช่รหัสผ่านอีเมล การเปลี่ยน PIN จะมีผลกับทุกอุปกรณ์</p>
 
                             <div className="mobile-lock-settings-divider" />
                             <h3>การปลดล็อกด้วย Face ID / Touch ID</h3>
@@ -598,8 +551,8 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                                 <button className="mobile-lock-primary" type="submit" disabled={busy}>{busy ? 'กำลังเปลี่ยน PIN…' : 'ยืนยันการเปลี่ยน PIN'}</button>
                             </form>
                             <div className="mobile-lock-settings-divider" />
-                            <p className="mobile-lock-settings-recovery">หากจำ PIN ปัจจุบันไม่ได้ ให้เลือกออกจากระบบ แล้วเข้าสู่ระบบด้วยบัญชีของคุณเพื่อกำหนด PIN ใหม่</p>
-                            <button className="mobile-lock-forgot" type="button" onClick={() => { closePinSettings(); openForgotPinConfirmation(); }} disabled={busy}>ลืม PIN? ออกจากระบบเพื่อยืนยันบัญชี</button>
+                            <p className="mobile-lock-settings-recovery">หากจำ PIN ไม่ได้ การออกจากระบบจะไม่รีเซ็ต PIN คุณต้องยืนยันบัญชีผ่านขั้นตอนกู้คืนที่ปลอดภัยก่อนตั้ง PIN ใหม่</p>
+                            <button className="mobile-lock-forgot" type="button" onClick={() => { closePinSettings(); openForgotPinConfirmation(); }} disabled={busy}>ลืม PIN? กู้คืนด้วยรหัสผ่านบัญชี</button>
                         </section>
                     </div>
                 )}
@@ -615,11 +568,85 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-mark">M</div>
                     <p className="mobile-lock-eyebrow">ACCOUNT RECOVERY</p>
-                    <h1>ยืนยันการออกจากระบบ</h1>
+                    <h1>กู้คืน PIN</h1>
+                    <p className="mobile-lock-description">
+                        ยืนยันรหัสผ่านบัญชี Chenaxo ก่อนตั้ง PIN ใหม่
+                        การเปลี่ยน PIN จะมีผลกับทุกอุปกรณ์
+                    </p>
 
-                    {error && <p className="mobile-lock-error" role="alert">{error}</p>}
-                    <button className="mobile-lock-primary" type="button" onClick={() => void forgotPinAndLogout()} disabled={busy}>{busy ? 'กำลังออกจากระบบ…' : 'ยืนยันออกจากระบบ'}</button>
-                    <button className="mobile-lock-secondary" type="button" onClick={() => { if (busy) return; setForgotPinConfirmOpen(false); setError(''); setPin(''); }} disabled={busy}>กลับไปใช้ PIN เดิม</button>
+                    <form className="mobile-lock-form" onSubmit={recoverPin}>
+                        <label htmlFor="recovery-account-email">อีเมลบัญชี</label>
+                        <input
+                            id="recovery-account-email"
+                            type="email"
+                            value={email}
+                            readOnly
+                            autoComplete="username"
+                        />
+
+                        <label htmlFor="recovery-account-password">รหัสผ่านบัญชี</label>
+                        <input
+                            id="recovery-account-password"
+                            type="password"
+                            value={recoveryPassword}
+                            onChange={(event) => setRecoveryPassword(event.target.value)}
+                            autoComplete="current-password"
+                            placeholder="รหัสผ่านบัญชี Chenaxo"
+                            required
+                        />
+
+                        <label htmlFor="recovery-new-pin">PIN ใหม่ 6 หลัก</label>
+                        <input
+                            id="recovery-new-pin"
+                            type="password"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={6}
+                            autoComplete="new-password"
+                            value={recoveryNewPin}
+                            onChange={(event) => setRecoveryNewPin(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="••••••"
+                            required
+                        />
+
+                        <label htmlFor="recovery-confirm-pin">ยืนยัน PIN ใหม่</label>
+                        <input
+                            id="recovery-confirm-pin"
+                            type="password"
+                            inputMode="numeric"
+                            pattern="[0-9]*"
+                            maxLength={6}
+                            autoComplete="new-password"
+                            value={recoveryConfirmPin}
+                            onChange={(event) => setRecoveryConfirmPin(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                            placeholder="••••••"
+                            required
+                        />
+
+                        {error && <p className="mobile-lock-error" role="alert">{error}</p>}
+
+                        <button className="mobile-lock-primary" type="submit" disabled={busy}>
+                            {busy ? 'กำลังยืนยันและตั้ง PIN ใหม่…' : 'ยืนยันและตั้ง PIN ใหม่'}
+                        </button>
+                    </form>
+
+                    <button
+                        className="mobile-lock-secondary"
+                        type="button"
+                        onClick={cancelPinRecovery}
+                        disabled={busy}
+                    >
+                        กลับไปใช้ PIN เดิม
+                    </button>
+
+                    <button
+                        className="mobile-lock-forgot"
+                        type="button"
+                        onClick={() => void onLogout()}
+                        disabled={busy}
+                    >
+                        ออกจากระบบแทน
+                    </button>
                 </section>
             </main>
             </LocalizedContent>
@@ -638,7 +665,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                     <div className="mobile-lock-mark">M</div>
                     <p className="mobile-lock-eyebrow">MONTHLY INCOME MANAGER</p>
                     <h1>ตั้งรหัส PIN</h1>
-                    <p className="mobile-lock-description">กำหนด PIN 6 หลักสำหรับปลดล็อกแอปบนอุปกรณ์นี้</p>
+                    <p className="mobile-lock-description">กำหนด PIN 6 หลักสำหรับบัญชีนี้ โดยใช้ PIN เดียวกันได้ทุกอุปกรณ์</p>
                     <form onSubmit={setupPin} className="mobile-lock-form">
                         <label htmlFor="mobile-pin">PIN 6 หลัก</label>
                         <input ref={pinInputRef} id="mobile-pin" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="new-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />
@@ -680,6 +707,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 <p className="mobile-lock-eyebrow">MONTHLY INCOME MANAGER</p>
                 <h1>ปลดล็อกแอป</h1>
                 <p className="mobile-lock-description">ยืนยันตัวตนเพื่อเข้าถึงข้อมูลรายรับของคุณ</p>
+                {recoveryMessage && <p className="mobile-lock-settings-recovery" role="status">{recoveryMessage}</p>}
                 {biometricEnabled ? (
                     <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Face ID / Touch ID</button>
                 ) : null}
@@ -689,6 +717,15 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                     <button className="mobile-lock-primary" type="submit" disabled={busy || (lockedUntil > Date.now())}>{busy ? 'กำลังตรวจสอบ…' : 'ปลดล็อกด้วย PIN'}</button>
                 </form>
+
+                <button
+                    className="mobile-lock-forgot"
+                    type="button"
+                    onClick={openForgotPinConfirmation}
+                    disabled={busy}
+                >
+                    ลืม PIN? กู้คืนด้วยรหัสผ่านบัญชี
+                </button>
 
             </section>
         </main>

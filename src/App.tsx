@@ -1335,7 +1335,7 @@ async function confirmSaveMember() {
     // ==============================
 
     return (
-        <MobileAppLock key={session.user.id} userId={session.user.id} onLogout={logout}>
+        <MobileAppLock key={session.user.id} userId={session.user.id} email={session.user.email ?? ''} onLogout={logout}>
         <LocalizedContent><div className="app-shell">
 
             {/* SIDEBAR */}
