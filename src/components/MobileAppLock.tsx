@@ -2,7 +2,15 @@ import { type FormEvent, type PropsWithChildren, useCallback, useEffect, useRef,
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
+import {
+    authenticateWithWebAuthn,
+    isWebAuthnAvailable,
+    isWebAuthnPlatformAuthenticatorAvailable,
+    listWebAuthnCredentials,
+    registerWebAuthnCredential,
+} from '../lib/webauthn';
 import '../styles/mobile-app-lock.css';
+import { LocalizedContent } from '../i18n';
 
 type Screen = 'checking' | 'setup' | 'enable-biometric' | 'locked' | 'unlocked';
 type Props = PropsWithChildren<{
@@ -61,7 +69,51 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     const biometricServer = `monthly-income-manager:${userId}:biometric`;
     const attemptsServer = `monthly-income-manager:${userId}:pin-attempts`;
 
-    const [screen, setScreen] = useState<Screen>(native ? 'checking' : 'unlocked');
+    type StoredCredential = { username: string; password: string };
+
+    const hasStoredCredential = async (server: string): Promise<boolean> => {
+        if (native) {
+            const result = await NativeBiometric.isCredentialsSaved({ server });
+            return result.isSaved;
+        }
+        return localStorage.getItem(server) !== null;
+    };
+
+    const getStoredCredential = async (server: string): Promise<StoredCredential> => {
+        if (native) {
+            const result = await NativeBiometric.getCredentials({ server });
+            return { username: result.username, password: result.password };
+        }
+        const raw = localStorage.getItem(server);
+        if (!raw) throw new Error('ไม่พบข้อมูล PIN');
+        const value = JSON.parse(raw) as Partial<StoredCredential>;
+        if (typeof value.username !== 'string' || typeof value.password !== 'string') {
+            throw new Error('ข้อมูล PIN ไม่ถูกต้อง');
+        }
+        return { username: value.username, password: value.password };
+    };
+
+    const setStoredCredential = async (
+        server: string,
+        username: string,
+        password: string
+    ): Promise<void> => {
+        if (native) {
+            await NativeBiometric.setCredentials({ server, username, password });
+            return;
+        }
+        localStorage.setItem(server, JSON.stringify({ username, password }));
+    };
+
+    const deleteStoredCredential = async (server: string): Promise<void> => {
+        if (native) {
+            await NativeBiometric.deleteCredentials({ server });
+            return;
+        }
+        localStorage.removeItem(server);
+    };
+
+    const [screen, setScreen] = useState<Screen>('checking');
     const [pin, setPin] = useState('');
     const [confirmPin, setConfirmPin] = useState('');
     const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -90,9 +142,10 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
 
     const loadAttemptState = useCallback(async () => {
         try {
-            const saved = await NativeBiometric.isCredentialsSaved({ server: attemptsServer });
-            if (!saved.isSaved) return { attempts: 0, lockUntil: 0 };
-            const data = await NativeBiometric.getCredentials({ server: attemptsServer });
+            if (!(await hasStoredCredential(attemptsServer))) {
+                return { attempts: 0, lockUntil: 0 };
+            }
+            const data = await getStoredCredential(attemptsServer);
             return {
                 attempts: Math.max(0, Number.parseInt(data.username, 10) || 0),
                 lockUntil: Math.max(0, Number.parseInt(data.password, 10) || 0)
@@ -100,15 +153,15 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         } catch {
             return { attempts: 0, lockUntil: 0 };
         }
-    }, [attemptsServer]);
+    }, [attemptsServer, native]);
 
     const saveAttemptState = useCallback(async (attempts: number, lockUntilValue: number) => {
-        await NativeBiometric.setCredentials({
-            server: attemptsServer,
-            username: String(attempts),
-            password: String(lockUntilValue)
-        });
-    }, [attemptsServer]);
+        await setStoredCredential(
+            attemptsServer,
+            String(attempts),
+            String(lockUntilValue)
+        );
+    }, [attemptsServer, native]);
 
     const biometricPromptInProgressRef = useRef(false);
 
@@ -118,67 +171,92 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         biometricPromptInProgressRef.current = true;
         setError('');
         setBusy(true);
+
         try {
-            await NativeBiometric.verifyIdentity({
-                title: 'ปลดล็อก Monthly Income Manager',
-                reason: 'ยืนยันตัวตนเพื่อเข้าใช้งานข้อมูลของคุณ',
-                subtitle: 'ใช้ Face ID, Touch ID หรือลายนิ้วมือ',
-                useFallback: false,
-                maxAttempts: 1
-            });
+            if (native) {
+                await NativeBiometric.verifyIdentity({
+                    title: 'ปลดล็อก Monthly Income Manager',
+                    reason: 'ยืนยันตัวตนเพื่อเข้าใช้งานข้อมูลของคุณ',
+                    subtitle: 'ใช้วิธียืนยันตัวตนที่อุปกรณ์รองรับ',
+                    useFallback: false,
+                    maxAttempts: 1
+                });
+            } else {
+                await authenticateWithWebAuthn();
+            }
+
             autoPromptedRef.current = true;
             await saveAttemptState(0, 0);
             setPin('');
             setScreen('unlocked');
-        } catch {
-            // Do not auto-prompt again after cancellation or failed recognition.
-            // The user can still enter the PIN or manually retry Face ID.
+        } catch (biometricError) {
+            console.error('Biometric authentication failed:', biometricError);
             autoPromptedRef.current = true;
             setError('ยืนยันตัวตนไม่สำเร็จ คุณสามารถใช้ PIN 6 หลักแทนได้');
         } finally {
             biometricPromptInProgressRef.current = false;
             setBusy(false);
         }
-    }, [saveAttemptState]);
+    }, [native, saveAttemptState]);
     biometricUnlockRef.current = unlockWithBiometric;
 
     useEffect(() => {
-        if (!native) return;
         let cancelled = false;
 
         const initialize = async () => {
             try {
-                const availability = await NativeBiometric.isAvailable({ useFallback: false });
-                if (!cancelled) setBiometricAvailable(availability.isAvailable && availability.strongBiometryIsAvailable);
+                if (native) {
+                    const availability = await NativeBiometric.isAvailable({ useFallback: false });
+                    if (!cancelled) {
+                        setBiometricAvailable(
+                            availability.isAvailable
+                        );
+                    }
+                } else {
+                    setBiometricAvailable(await isWebAuthnPlatformAuthenticatorAvailable());
+                }
 
-                const pinSaved = await NativeBiometric.isCredentialsSaved({ server: pinServer });
+                const pinSaved = await hasStoredCredential(pinServer);
                 if (cancelled) return;
 
-                if (!pinSaved.isSaved) {
+                if (!pinSaved) {
                     hasPinRef.current = false;
                     setScreen('setup');
                     return;
                 }
 
-                // Read the stored record to fail closed if the secure vault cannot be read.
-                const storedPin = await NativeBiometric.getCredentials({ server: pinServer });
+                const storedPin = await getStoredCredential(pinServer);
                 if (!storedPin.username || !storedPin.password) {
-                    throw new Error('ข้อมูล PIN ใน Secure Storage ไม่สมบูรณ์');
+                    throw new Error('ข้อมูล PIN ไม่สมบูรณ์');
                 }
+
                 hasPinRef.current = true;
 
-                const biometricSaved = await NativeBiometric.isCredentialsSaved({ server: biometricServer });
-                if (biometricSaved.isSaved) {
-                    const biometricRecord = await NativeBiometric.getCredentials({ server: biometricServer });
-                    const enabled = biometricRecord.password === 'enabled';
-                    setBiometricEnabled(enabled);
-                    biometricEnabledRef.current = enabled;
+                let enabled = false;
+                if (native) {
+                    if (await hasStoredCredential(biometricServer)) {
+                        const biometricRecord = await getStoredCredential(biometricServer);
+                        enabled = biometricRecord.password === 'enabled';
+                    }
+                } else if (isWebAuthnAvailable()) {
+                    try {
+                        const credentials = await listWebAuthnCredentials();
+                        enabled = credentials.length > 0;
+                    } catch (credentialError) {
+                        console.warn('Unable to list WebAuthn credentials:', credentialError);
+                    }
                 }
+
+                if (cancelled) return;
+                setBiometricEnabled(enabled);
+                biometricEnabledRef.current = enabled;
                 setScreen('locked');
             } catch (initializationError) {
-                console.error('Mobile app lock initialization failed:', initializationError);
-                setError('ไม่สามารถอ่านข้อมูลความปลอดภัยของอุปกรณ์ได้ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่');
-                setScreen('locked');
+                console.error('App lock initialization failed:', initializationError);
+                if (!cancelled) {
+                    setError('ไม่สามารถอ่านข้อมูลความปลอดภัยได้ กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่');
+                    setScreen('locked');
+                }
             }
         };
 
@@ -187,10 +265,10 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     }, [native, pinServer, biometricServer]);
 
     useEffect(() => {
-        if (screen !== 'locked' || !biometricEnabled || autoPromptedRef.current) return;
+        if (!native || screen !== 'locked' || !biometricEnabled || autoPromptedRef.current) return;
         autoPromptedRef.current = true;
         void unlockWithBiometric();
-    }, [screen, biometricEnabled, unlockWithBiometric]);
+    }, [native, screen, biometricEnabled, unlockWithBiometric]);
 
     useEffect(() => {
         if (!lockedUntil || lockedUntil <= Date.now()) return;
@@ -199,43 +277,55 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
     }, [lockedUntil]);
 
     useEffect(() => {
-        if (!native) return;
-        let listener: { remove: () => Promise<void> } | undefined;
-        let disposed = false;
+        if (native) {
+            let listener: { remove: () => Promise<void> } | undefined;
+            let disposed = false;
 
-        void App.addListener('appStateChange', ({ isActive }) => {
-            if (!isActive) {
-                // iOS may emit inactive while the native Face ID sheet is visible.
-                // That transition is part of authentication, not a real app background.
-                if (biometricPromptInProgressRef.current) return;
+            void App.addListener('appStateChange', ({ isActive }) => {
+                if (!isActive) {
+                    if (biometricPromptInProgressRef.current) return;
+                    if (hasPinRef.current && screenRef.current === 'unlocked') {
+                        shouldRelockOnResumeRef.current = true;
+                    }
+                    return;
+                }
 
-                // Only arm a new lock when the user backgrounds the already-unlocked app.
-                // Never reset the auto-prompt guard while the lock screen is visible.
+                if (shouldRelockOnResumeRef.current) {
+                    shouldRelockOnResumeRef.current = false;
+                    autoPromptedRef.current = false;
+                    setPinSettingsOpen(false);
+                    setScreen('locked');
+                }
+            }).then((handle) => {
+                if (disposed) void handle.remove();
+                else listener = handle;
+            }).catch((listenerError) => {
+                console.error('Unable to register app lifecycle listener:', listenerError);
+            });
+
+            return () => {
+                disposed = true;
+                if (listener) void listener.remove();
+            };
+        }
+
+        const onVisibilityChange = () => {
+            if (document.visibilityState === 'hidden') {
                 if (hasPinRef.current && screenRef.current === 'unlocked') {
                     shouldRelockOnResumeRef.current = true;
                 }
                 return;
             }
 
-            // Resume from a genuine background transition. The locked-screen effect
-            // is the sole owner of automatic Face ID prompting.
-            if (shouldRelockOnResumeRef.current) {
+            if (document.visibilityState === 'visible' && shouldRelockOnResumeRef.current) {
                 shouldRelockOnResumeRef.current = false;
-                autoPromptedRef.current = false;
                 setPinSettingsOpen(false);
                 setScreen('locked');
             }
-        }).then((handle) => {
-            if (disposed) void handle.remove();
-            else listener = handle;
-        }).catch((listenerError) => {
-            console.error('Unable to register app lifecycle listener:', listenerError);
-        });
-
-        return () => {
-            disposed = true;
-            if (listener) void listener.remove();
         };
+
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        return () => document.removeEventListener('visibilitychange', onVisibilityChange);
     }, [native]);
 
     const setupPin = async (event: FormEvent) => {
@@ -254,11 +344,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         try {
             const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
             const digest = await hashPin(pin, salt);
-            await NativeBiometric.setCredentials({
-                server: pinServer,
-                username: salt,
-                password: digest
-            });
+            await setStoredCredential(pinServer, salt, digest);
             await saveAttemptState(0, 0);
             hasPinRef.current = true;
             setPin('');
@@ -267,7 +353,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
             else setScreen('unlocked');
         } catch (setupError) {
             console.error('Unable to save app PIN:', setupError);
-            setError('บันทึก PIN ใน Secure Storage ไม่สำเร็จ กรุณาลองอีกครั้ง');
+            setError(native ? 'บันทึก PIN ใน Secure Storage ไม่สำเร็จ กรุณาลองอีกครั้ง' : 'บันทึก PIN ในเบราว์เซอร์ไม่สำเร็จ กรุณาลองอีกครั้ง');
         } finally {
             setBusy(false);
         }
@@ -277,23 +363,31 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         setBusy(true);
         setError('');
         try {
-            await NativeBiometric.verifyIdentity({
-                title: 'เปิดใช้การยืนยันตัวตน',
-                reason: 'ยืนยันตัวตนเพื่อเปิดใช้การปลดล็อกแอป',
-                subtitle: 'Face ID, Touch ID หรือลายนิ้วมือ',
-                useFallback: false,
-                maxAttempts: 1
-            });
-            await NativeBiometric.setCredentials({
-                server: biometricServer,
-                username: 'biometric',
-                password: 'enabled'
-            });
+            if (native) {
+                await NativeBiometric.verifyIdentity({
+                    title: 'เปิดใช้การยืนยันตัวตน',
+                    reason: 'ยืนยันตัวตนเพื่อเปิดใช้การปลดล็อกแอป',
+                    subtitle: 'วิธียืนยันตัวตนทางชีวมิติที่อุปกรณ์รองรับ',
+                    useFallback: false,
+                    maxAttempts: 1
+                });
+                await setStoredCredential(biometricServer, 'biometric', 'enabled');
+            } else {
+                if (!isWebAuthnAvailable()) {
+                    throw new Error('เบราว์เซอร์นี้ไม่รองรับ WebAuthn หรือไม่ได้ใช้งาน HTTPS');
+                }
+                if (!(await isWebAuthnPlatformAuthenticatorAvailable())) {
+                    throw new Error('อุปกรณ์นี้ไม่พบ Platform Authenticator ที่รองรับ');
+                }
+                await registerWebAuthnCredential('This device');
+            }
+
             setBiometricEnabled(true);
             biometricEnabledRef.current = true;
             setScreen('unlocked');
-        } catch {
-            setError('ยังเปิดใช้ Biometric ไม่สำเร็จ คุณสามารถใช้ PIN และเปิด Biometric ภายหลังได้');
+        } catch (biometricError) {
+            console.error('Unable to enable biometric:', biometricError);
+            setError('ยังเปิดใช้การยืนยันตัวตนไม่สำเร็จ คุณสามารถใช้ PIN และเปิดใช้งานภายหลังได้');
         } finally {
             setBusy(false);
         }
@@ -316,7 +410,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 return;
             }
 
-            const saved = await NativeBiometric.getCredentials({ server: pinServer });
+            const saved = await getStoredCredential(pinServer);
             const candidate = await hashPin(pin, saved.username);
             if (safeEqual(candidate, saved.password)) {
                 await saveAttemptState(0, 0);
@@ -380,7 +474,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                 return;
             }
 
-            const saved = await NativeBiometric.getCredentials({ server: pinServer });
+            const saved = await getStoredCredential(pinServer);
             const candidate = await hashPin(currentPin, saved.username);
             if (!safeEqual(candidate, saved.password)) {
                 const nextAttempts = attemptState.lockUntil > 0 ? 1 : attemptState.attempts + 1;
@@ -395,11 +489,7 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
 
             const salt = bytesToHex(crypto.getRandomValues(new Uint8Array(16)));
             const digest = await hashPin(newPin, salt);
-            await NativeBiometric.setCredentials({
-                server: pinServer,
-                username: salt,
-                password: digest
-            });
+            await setStoredCredential(pinServer, salt, digest);
             await saveAttemptState(0, 0);
             setCurrentPin('');
             setNewPin('');
@@ -425,14 +515,15 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         setBusy(true);
         setError('');
         try {
-            // Sign out first. If sign-out fails, keep the existing PIN so the
-            // user is not left with an authenticated session and no local lock.
+            // Sign out first. Only clear PIN data after sign-out succeeds.
+            // Keep the existing Biometric / Passkey registration.
             await onLogout();
+
             await Promise.all([
-                NativeBiometric.deleteCredentials({ server: pinServer }).catch(() => undefined),
-                NativeBiometric.deleteCredentials({ server: biometricServer }).catch(() => undefined),
-                NativeBiometric.deleteCredentials({ server: attemptsServer }).catch(() => undefined)
+                deleteStoredCredential(pinServer).catch(() => undefined),
+                deleteStoredCredential(attemptsServer).catch(() => undefined)
             ]);
+
             hasPinRef.current = false;
         } catch (logoutError) {
             console.error('Forgot PIN sign-out failed:', logoutError);
@@ -442,10 +533,10 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
         }
     };
 
-    if (!native) return <>{children}</>;
 
-    if (screen === 'unlocked') {
+    if (screen === 'unlocked' && !forgotPinConfirmOpen) {
         return (
+            <LocalizedContent>
             <>
                 {children}
                 <button
@@ -483,6 +574,23 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                                 <button type="button" className="mobile-lock-settings-close" onClick={closePinSettings} disabled={busy} aria-label="ปิด">×</button>
                             </div>
                             <p className="mobile-lock-description">กรอก PIN 6 หลักที่ใช้ปลดล็อกแอปบนอุปกรณ์นี้ ไม่ใช่รหัสผ่านอีเมล จากนั้นจึงตั้ง PIN ใหม่</p>
+
+                            <div className="mobile-lock-settings-divider" />
+                            <h3>การปลดล็อกด้วย Biometric</h3>
+                            {biometricEnabled ? (
+                                <p className="mobile-lock-description">เปิดใช้ Biometric / Passkey แล้ว คุณสามารถใช้วิธีนี้หรือ PIN เพื่อปลดล็อกแอปได้</p>
+                            ) : biometricAvailable ? (
+                                <>
+                                    <p className="mobile-lock-description">เพิ่มวิธียืนยันตัวตนทางชีวมิติหรือ Passkey ที่อุปกรณ์นี้รองรับ เพื่อใช้ปลดล็อกแทน PIN ได้</p>
+                                    <button className="mobile-lock-primary" type="button" onClick={() => void enableBiometric()} disabled={busy}>
+                                        {busy ? 'กำลังลงทะเบียน…' : 'เปิดใช้ Biometric บนอุปกรณ์นี้'}
+                                    </button>
+                                </>
+                            ) : (
+                                <p className="mobile-lock-description">อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Biometric / Passkey หรือจำเป็นต้องใช้งานผ่าน HTTPS</p>
+                            )}
+
+                            <div className="mobile-lock-settings-divider" />
                             <form className="mobile-lock-form" onSubmit={changePin}>
                                 <label htmlFor="mobile-current-pin">PIN ปัจจุบัน (รหัสเดิมที่ใช้เข้าแอป)</label>
                                 <input id="mobile-current-pin" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="current-password" maxLength={6} value={currentPin} onChange={(event) => setCurrentPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />
@@ -500,31 +608,35 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                     </div>
                 )}
             </>
+            </LocalizedContent>
         );
     }
 
     if (forgotPinConfirmOpen) {
         return (
+            <LocalizedContent>
             <main className="mobile-lock-screen">
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-mark">M</div>
                     <p className="mobile-lock-eyebrow">ACCOUNT RECOVERY</p>
                     <h1>ยืนยันการออกจากระบบ</h1>
-                    <p className="mobile-lock-description">ระบบจะออกจากบัญชีนี้และลบ PIN กับการตั้งค่า Biometric ที่บันทึกไว้ในอุปกรณ์ หลังจากนั้นคุณต้องเข้าสู่ระบบด้วยอีเมลและรหัสผ่านบัญชีอีกครั้ง เพื่อตั้ง PIN ใหม่</p>
+
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                     <button className="mobile-lock-primary" type="button" onClick={() => void forgotPinAndLogout()} disabled={busy}>{busy ? 'กำลังออกจากระบบ…' : 'ยืนยันออกจากระบบ'}</button>
                     <button className="mobile-lock-secondary" type="button" onClick={() => { if (busy) return; setForgotPinConfirmOpen(false); setError(''); setPin(''); }} disabled={busy}>กลับไปใช้ PIN เดิม</button>
                 </section>
             </main>
+            </LocalizedContent>
         );
     }
 
     if (screen === 'checking') {
-        return <main className="mobile-lock-screen"><section className="mobile-lock-card"><div className="mobile-lock-spinner" /><h1>กำลังตรวจสอบความปลอดภัย</h1><p>Monthly Income Manager</p></section></main>;
+        return <LocalizedContent><main className="mobile-lock-screen"><section className="mobile-lock-card"><div className="mobile-lock-spinner" /><h1>กำลังตรวจสอบความปลอดภัย</h1><p>Monthly Income Manager</p></section></main></LocalizedContent>;
     }
 
     if (screen === 'setup') {
         return (
+            <LocalizedContent>
             <main className="mobile-lock-screen">
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-mark">M</div>
@@ -539,44 +651,49 @@ export default function MobileAppLock({ userId, onLogout, children }: Props) {
                         {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                         <button className="mobile-lock-primary" type="submit" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก PIN'}</button>
                     </form>
-                    <p className="mobile-lock-footnote">PIN จะถูกเก็บใน Secure Storage ของอุปกรณ์ ไม่เก็บเป็นข้อความธรรมดา</p>
+                    <p className="mobile-lock-footnote">{native ? 'PIN จะถูกเก็บใน Secure Storage ของอุปกรณ์' : 'PIN จะถูกจัดเก็บเป็น Salt และ Hash ในเบราว์เซอร์'} ไม่เก็บ PIN เป็นข้อความธรรมดา</p>
                 </section>
             </main>
+            </LocalizedContent>
         );
     }
 
     if (screen === 'enable-biometric') {
         return (
+            <LocalizedContent>
             <main className="mobile-lock-screen">
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-biometric-icon">◎</div>
                     <p className="mobile-lock-eyebrow">เพิ่มความสะดวกและความปลอดภัย</p>
                     <h1>เปิดใช้ Biometric?</h1>
-                    <p className="mobile-lock-description">ใช้ Face ID, Touch ID หรือลายนิ้วมือเพื่อปลดล็อกแอป โดยยังใช้ PIN 6 หลักเป็นวิธีสำรองได้</p>
+                    <p className="mobile-lock-description">{native ? 'ใช้วิธียืนยันตัวตนที่อุปกรณ์รองรับ' : 'ใช้ Passkey ผ่าน Face ID, Touch ID, Windows Hello หรือวิธียืนยันตัวตนที่อุปกรณ์และเบราว์เซอร์รองรับ'} เพื่อปลดล็อกแอป โดยยังใช้ PIN 6 หลักเป็นวิธีสำรองได้</p>
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                     <button className="mobile-lock-primary" type="button" onClick={enableBiometric} disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'เปิดใช้ Biometric'}</button>
                     <button className="mobile-lock-secondary" type="button" onClick={() => setScreen('unlocked')} disabled={busy}>ใช้ PIN อย่างเดียวก่อน</button>
                 </section>
             </main>
+            </LocalizedContent>
         );
     }
 
     return (
+        <LocalizedContent>
         <main className="mobile-lock-screen">
             <section className="mobile-lock-card">
                 <div className="mobile-lock-mark">M</div>
                 <p className="mobile-lock-eyebrow">MONTHLY INCOME MANAGER</p>
                 <h1>ปลดล็อกแอป</h1>
                 <p className="mobile-lock-description">ยืนยันตัวตนเพื่อเข้าถึงข้อมูลรายรับของคุณ</p>
-                {biometricEnabled && <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Face ID / ลายนิ้วมือ</button>}
+                {biometricEnabled && <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Biometric / Passkey</button>}
                 <form onSubmit={unlockWithPin} className="mobile-lock-form">
                     <label htmlFor="mobile-pin-unlock">PIN 6 หลัก</label>
                     <input ref={pinInputRef} id="mobile-pin-unlock" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="current-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
                     <button className="mobile-lock-primary" type="submit" disabled={busy || (lockedUntil > Date.now())}>{busy ? 'กำลังตรวจสอบ…' : 'ปลดล็อกด้วย PIN'}</button>
                 </form>
-                <button className="mobile-lock-forgot" type="button" onClick={openForgotPinConfirmation} disabled={busy}>ลืม PIN? ออกจากระบบเพื่อตั้งใหม่</button>
+
             </section>
         </main>
+        </LocalizedContent>
     );
 }
