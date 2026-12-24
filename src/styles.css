@@ -1656,3 +1656,73 @@ html {
     .overview-payment-filters input,
     .overview-payment-filters select { width: 100%; min-width: 0; }
 }
+
+/* Flexible member import mapping */
+.member-import-modal .import-format-hint{margin-top:-4px;font-size:12px}
+.member-import-modal .import-mapping{
+  border:1px solid var(--border-color,#e2e6ef);
+  border-radius:12px;
+  padding:14px;
+  margin:14px 0;
+  background:var(--panel-soft,#f8f9fc);
+}
+.member-import-modal .import-mapping-heading{
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  margin-bottom:12px;
+}
+.member-import-modal .import-mapping-heading strong{font-size:14px}
+.member-import-modal .import-mapping-heading span,
+.member-import-modal .import-mapping>p{font-size:12px}
+.member-import-modal .import-header-row{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  margin:10px 0 14px;
+  font-size:13px;
+}
+.member-import-modal .import-header-row input{width:90px;min-height:36px}
+.member-import-modal .import-mapping-grid{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:12px;
+}
+.member-import-modal .import-map-field{
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+  min-width:0;
+  font-size:12px;
+  font-weight:600;
+}
+.member-import-modal .import-map-field input{
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  box-sizing:border-box;
+}
+@media(max-width:600px){
+  .member-import-modal .import-mapping-grid{grid-template-columns:1fr}
+}
+
+
+/* Member import result feedback */
+.import-feedback {
+    font-size: 13px;
+    line-height: 1.55;
+    margin: 10px 0;
+    overflow-wrap: anywhere;
+}
+
+.import-feedback-success {
+    color: var(--success, #16845b);
+}
+
+.import-feedback-warning {
+    color: #a66a12;
+}
+
+.import-feedback-error {
+    color: #c34b56;
+}

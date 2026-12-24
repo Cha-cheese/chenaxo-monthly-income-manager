@@ -161,6 +161,7 @@ export default function App() {
     }, [theme]);
 
     const [members, setMembers] = useState<Member[]>([]);
+    const [recentlyImportedMembers, setRecentlyImportedMembers] = useState<{ nickname: string; surname: string }[]>([]);
     const [query, setQuery] = useState('');
     const [month, setMonth] = useState(new Date());
 
@@ -192,6 +193,9 @@ export default function App() {
     const [due, setDue] = useState('');
 
     const [session, setSession] = useState<any>(null);
+    useEffect(() => {
+        setRecentlyImportedMembers([]);
+    }, [session?.user?.id]);
     const [authInitializing, setAuthInitializing] = useState(true);
 
     const [email, setEmail] = useState('');
@@ -230,13 +234,22 @@ export default function App() {
         }
 
         let active = true;
+        const isEmailConfirmation =
+            new URLSearchParams(window.location.search).get('email-confirmed') === '1';
+
+        if (isEmailConfirmation) {
+            setAuthMode('login');
+            setPassword('');
+            setConfirmPassword('');
+            setAuthError('');
+        }
 
         const {
             data: { subscription }
         } = supabase.auth.onAuthStateChange((event, newSession) => {
             if (!active) return;
 
-            setSession(newSession);
+                        setSession(newSession);
             setAuthInitializing(false);
 
             if (event === 'PASSWORD_RECOVERY') {
@@ -254,6 +267,20 @@ export default function App() {
 
                 if (error) {
                     console.error('Get session error:', error);
+                    return;
+                }
+
+                if (isEmailConfirmation) {
+                    setSession(data.session);
+                    setAuthMode('login');
+                    setPassword('');
+                    setConfirmPassword('');
+                    window.history.replaceState({}, document.title, window.location.pathname);
+                    setAuthNotice(
+                        language === 'th'
+                            ? 'ยืนยันอีเมลสำเร็จแล้ว กรุณาเข้าสู่ระบบ'
+                            : 'Email confirmed. Please sign in.'
+                    );
                     return;
                 }
 
@@ -308,7 +335,7 @@ export default function App() {
             const { data, error } = await supabase.auth.signUp({
                 email: email.trim(),
                 password,
-                options: { emailRedirectTo: "https://chenaxo.pages.dev/" }
+                options: { emailRedirectTo: "https://" + "chenaxo.pages.dev/auth-confirmed.html" }
             });
             if (error) throw error;
 
@@ -347,14 +374,15 @@ export default function App() {
         } finally { setLoading(false); }
     }
 
-    async function resetPassword(e: React.FormEvent) {
+
+async function resetPassword(e: React.FormEvent) {
         e.preventDefault();
         if (!supabase) { setAuthError('ไม่พบการตั้งค่า Supabase'); return; }
         if (!email.trim()) { setAuthError('กรุณากรอกอีเมลก่อน'); return; }
         setLoading(true); setAuthError(''); setAuthNotice('');
         try {
             const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-                redirectTo: "https://chenaxo.pages.dev/"
+                redirectTo: "https://" + "chenaxo.pages.dev/"
             });
             if (error) throw error;
             setAuthNotice(
@@ -367,7 +395,8 @@ export default function App() {
         } finally { setLoading(false); }
     }
 
-    async function updatePassword(e: React.FormEvent) {
+
+async function updatePassword(e: React.FormEvent) {
     e.preventDefault();
 
     if (!supabase) {
@@ -445,8 +474,8 @@ export default function App() {
     // LOAD MEMBERS FROM SUPABASE
     // ==============================
 
-    const loadMembers = useCallback(async () => {
-        if (!supabase || !session) return;
+    const loadMembers = useCallback(async (): Promise<boolean> => {
+        if (!supabase || !session) return false;
 
         setMembersLoading(true);
         setMembersError('');
@@ -598,6 +627,7 @@ export default function App() {
             });
 
             setMembers(result);
+            return true;
 
         } catch (error) {
             console.error('Load members error:', error);
@@ -607,6 +637,7 @@ export default function App() {
                     ? error.message
                     : 'ไม่สามารถโหลดข้อมูลสมาชิกได้'
             );
+            return false;
 
         } finally {
             setMembersLoading(false);
@@ -770,45 +801,95 @@ useEffect(() => {
 
 
 async function importMembers(rows: ImportedMember[]) {
+    const makeMessage = (en: string, th: string) =>
+        language === 'en' ? en : th;
+
     if (!supabase) {
-        setMemberError(language === 'en' ? 'Database connection not found.' : 'ไม่พบการเชื่อมต่อฐานข้อมูล');
-        return;
+        return {
+            importedRows: [],
+            status: 'error' as const,
+            message: makeMessage('Database connection not found.', 'ไม่พบการเชื่อมต่อฐานข้อมูล')
+        };
     }
+
     setImportingMembers(true);
     setMemberError('');
-    let imported = 0;
+
+    const importedRows: ImportedMember[] = [];
     const failed: string[] = [];
+
     try {
-        const now = localDateString();
-        const [year, month] = now.split('-').map(Number);
-        const nextMonth = new Date(year, month, 1);
-        const effectiveFrom = `${nextMonth.getFullYear()}-${String(nextMonth.getMonth()+1).padStart(2,'0')}-01`;
         for (const row of rows) {
             try {
-                const { data: memberId, error } = await supabase.rpc('create_member_with_first_bill', {
+                const { data: memberId, error } = await supabase.rpc('import_member_with_first_bill', {
+                    p_batch_id: row.batchId,
+                    p_request_id: row.requestId,
                     p_nickname: row.nickname.trim(),
                     p_surname: row.surname.trim(),
                     p_notes: row.notes.trim(),
                     p_monthly_amount: row.amount,
                     p_due_day: row.dueDay,
-                    p_effective_from: effectiveFrom
+                    p_effective_from: row.effectiveFrom
                 });
+
                 if (error) throw error;
-                if (!memberId) throw new Error(language === 'en' ? 'Member ID was not returned.' : 'ไม่พบรหัสสมาชิก');
-                imported++;
+                if (!memberId) throw new Error(makeMessage('Member ID was not returned.', 'ไม่พบรหัสสมาชิก'));
+
+                importedRows.push(row);
+                setRecentlyImportedMembers(current => [
+                    ...current,
+                    { nickname: row.nickname, surname: row.surname }
+                ]);
             } catch (e) {
-                failed.push(`${row.nickname} ${row.surname}: ${e instanceof Error ? e.message : (language === 'en' ? 'Save failed' : 'บันทึกไม่สำเร็จ')}`);
+                failed.push(`${row.nickname} ${row.surname}: ${
+                    e instanceof Error ? e.message : makeMessage('Save failed', 'บันทึกไม่สำเร็จ')
+                }`);
             }
         }
-        await loadMembers();
-        if (failed.length) {
-            setMemberError(language === 'en'
-                ? `Imported ${imported} members; ${failed.length} failed: ${failed.slice(0,3).join(' | ')}`
-                : `นำเข้าสำเร็จ ${imported} รายการ ไม่สำเร็จ ${failed.length} รายการ: ${failed.slice(0,3).join(' | ')}`);
+
+        const refreshed = importedRows.length === 0 ? true : await loadMembers();
+        let status: 'success' | 'warning' | 'error' =
+            failed.length === 0 ? 'success' : importedRows.length > 0 ? 'warning' : 'error';
+
+        const parts: string[] = [];
+        if (importedRows.length) {
+            parts.push(makeMessage(
+                `Saved or verified ${importedRows.length} members.`,
+                `บันทึกหรือยืนยันสมาชิกสำเร็จ ${importedRows.length} รายการ`
+            ));
         }
-        if (imported > 0 && failed.length === 0) setShowImport(false);
+        if (failed.length) {
+            parts.push(makeMessage(
+                `${failed.length} failed: ${failed.slice(0, 3).join(' | ')}`,
+                `ไม่สำเร็จ ${failed.length} รายการ: ${failed.slice(0, 3).join(' | ')}`
+            ));
+        }
+        if (!refreshed) {
+            status = 'warning';
+            parts.push(makeMessage(
+                'Members were saved, but the list could not be refreshed.',
+                'บันทึกข้อมูลแล้ว แต่โหลดรายชื่อสมาชิกใหม่ไม่สำเร็จ'
+            ));
+        }
+
+        if (status === 'success' && importedRows.length && refreshed) {
+            setShowImport(false);
+        }
+
+        return {
+            importedRows,
+            status,
+            message: parts.length ? parts.join(' ') :
+                makeMessage('No members were imported.', 'ไม่มีสมาชิกที่ถูกนำเข้า')
+        };
     } catch (e) {
-        setMemberError(e instanceof Error ? e.message : (language === 'en' ? 'An error occurred while importing members.' : 'เกิดข้อผิดพลาดระหว่างนำเข้าสมาชิก'));
+        const detail = e instanceof Error ? e.message :
+            makeMessage('Unknown error', 'เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ');
+        return {
+            importedRows,
+            status: importedRows.length ? 'warning' as const : 'error' as const,
+            message: makeMessage(`Import failed: ${detail}`, `นำเข้าไม่สำเร็จ: ${detail}`)
+        };
     } finally {
         setImportingMembers(false);
     }
@@ -1807,9 +1888,11 @@ async function confirmSaveMember() {
             {showImport && (
                 <MemberImportModal
                     existingMembers={members}
+                    recentlyImportedMembers={recentlyImportedMembers}
                     onClose={() => setShowImport(false)}
                     onImport={importMembers}
                     importing={importingMembers}
+                    userId={session?.user?.id ?? ''}
                 />
             )}
 

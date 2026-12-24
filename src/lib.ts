@@ -1,7 +1,17 @@
 import { createClient } from '@supabase/supabase-js';
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const supabase = url && key ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null;
+const isEmailConfirmationCallback =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('email-confirmed') === '1';
+
+export const supabase = url && key ? createClient(url, key, {
+    auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: !isEmailConfirmationCallback,
+    },
+}) : null;
 export function dueDateForMonth(year:number, monthIndex:number, dueDay:number): string {
   const last = new Date(year, monthIndex + 1, 0).getDate();
   const day = Math.min(Math.max(1, dueDay), last);
