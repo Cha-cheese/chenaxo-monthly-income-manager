@@ -499,17 +499,16 @@ export default function MemberImportModal({
           throw new Error('Supabase connection is unavailable.');
         }
 
-        const { data, error } = await supabase
-          .from('member_import_requests')
-          .select('request_id')
-          .eq('owner_id', userId)
-          .eq('batch_id', batchId);
+        const { data, error } = await supabase.rpc(
+          'get_member_import_completed_requests',
+          { p_batch_id: batchId }
+        );
 
         if (error) throw error;
 
         if (active) {
           setServerCompletedRequestIds(
-            (data ?? []).map(item => item.request_id)
+            Array.isArray(data) ? data : []
           );
           setVerifiedBatchId(batchId ?? '');
         }
