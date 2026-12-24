@@ -622,7 +622,10 @@ export default function MemberImportModal({
       );
       const isServerCompleted = Boolean(
         row.requestId &&
-        serverCompletedRequestIds.includes(row.requestId)
+        (
+          serverCompletedRequestIds.includes(row.requestId) ||
+          batchInfo?.completedRequestIds.includes(row.requestId)
+        )
       );
 
       if (!hasStableRequest) {
@@ -686,9 +689,6 @@ export default function MemberImportModal({
   async function handleImport() {
     if (
       importing ||
-      requestLookupLoading ||
-      requestLookupError ||
-      !requestLookupReady ||
       !batchInfo ||
       !validRows.length
     ) return;
@@ -1122,10 +1122,7 @@ export default function MemberImportModal({
           <button type="button" className="primary"
             disabled={
               !validRows.length ||
-              importing ||
-              requestLookupLoading ||
-              requestLookupError !== '' ||
-              !requestLookupReady
+              importing
             }
             onClick={() => void handleImport()}>
             {importing
