@@ -23,6 +23,7 @@ type Props = PropsWithChildren<{
 export default function MobileAppLock({ userId, email, onLogout, children }: Props) {
     const native = Capacitor.isNativePlatform();
     const biometricServer = `monthly-income-manager:${userId}:biometric`;
+    const webPasskeyDeviceKey = `monthly-income-manager:${userId}:web-passkey-device`;
 
     type StoredCredential = { username: string; password: string };
 
@@ -65,6 +66,15 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
     const [confirmPin, setConfirmPin] = useState('');
     const [biometricAvailable, setBiometricAvailable] = useState(false);
     const [biometricEnabled, setBiometricEnabled] = useState(false);
+    const [webPasskeyRegisteredOnDevice, setWebPasskeyRegisteredOnDevice] = useState(() => {
+        if (native || typeof window === 'undefined') return false;
+        try {
+            const savedId = localStorage.getItem(webPasskeyDeviceKey);
+            return !!savedId && savedId !== '1';
+        } catch {
+            return false;
+        }
+    });
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
     const [lockedUntil, setLockedUntil] = useState(0);
@@ -94,7 +104,10 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
     const biometricPromptInProgressRef = useRef(false);
 
     const unlockWithBiometric = useCallback(async () => {
-        if (!biometricEnabledRef.current || biometricPromptInProgressRef.current) return;
+        if (
+            (!biometricEnabledRef.current && (native || !webPasskeyRegisteredOnDevice)) ||
+            biometricPromptInProgressRef.current
+        ) return;
 
         biometricPromptInProgressRef.current = true;
         setError('');
@@ -110,7 +123,18 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                     maxAttempts: 1
                 });
             } else {
-                await authenticateWithWebAuthn();
+                const credentialId = await authenticateWithWebAuthn();
+
+                // Save only the credential that was successfully authenticated.
+                try {
+                    localStorage.setItem(webPasskeyDeviceKey, credentialId);
+                    setWebPasskeyRegisteredOnDevice(true);
+                } catch (storageError) {
+                    console.warn('Unable to save local Passkey device status:', storageError);
+                }
+
+                setBiometricEnabled(true);
+                biometricEnabledRef.current = true;
             }
 
             autoPromptedRef.current = true;
@@ -124,7 +148,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
             biometricPromptInProgressRef.current = false;
             setBusy(false);
         }
-    }, [native]);
+    }, [native, webPasskeyRegisteredOnDevice, webPasskeyDeviceKey]);
     biometricUnlockRef.current = unlockWithBiometric;
 
     useEffect(() => {
@@ -161,7 +185,20 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 } else if (isWebAuthnAvailable()) {
                     try {
                         const credentials = await listWebAuthnCredentials();
-                        enabled = credentials.length > 0;
+
+                        // Only enable biometric unlock when this browser
+                        // has authenticated a credential saved on this device.
+                        const savedId = localStorage.getItem(webPasskeyDeviceKey);
+
+                        const registeredHere = !!savedId
+                            && savedId !== '1'
+                            && credentials.some((credential) => credential.credential_id === savedId);
+
+                        enabled = registeredHere;
+
+                        if (!cancelled) {
+                            setWebPasskeyRegisteredOnDevice(registeredHere);
+                        }
                     } catch (credentialError) {
                         console.warn('Unable to list WebAuthn credentials:', credentialError);
                     }
@@ -182,7 +219,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
 
         void initialize();
         return () => { cancelled = true; };
-    }, [native, biometricServer]);
+    }, [native, biometricServer, webPasskeyDeviceKey]);
 
     useEffect(() => {
         if (!native || screen !== 'locked' || !biometricEnabled || autoPromptedRef.current) return;
@@ -309,7 +346,13 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 if (!isWebAuthnAvailable()) {
                     throw new Error('เบราว์เซอร์นี้ไม่รองรับ WebAuthn หรือไม่ได้ใช้งาน HTTPS');
                 }
-                await registerWebAuthnCredential('This device');
+                const credentialId = await registerWebAuthnCredential('This device');
+                try {
+                    localStorage.setItem(webPasskeyDeviceKey, credentialId);
+                    setWebPasskeyRegisteredOnDevice(true);
+                } catch (storageError) {
+                    console.warn('Unable to save local Passkey device status:', storageError);
+                }
             }
 
             setBiometricEnabled(true);
@@ -524,13 +567,19 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                             <div className="mobile-lock-settings-divider" />
                             <h3>การปลดล็อกด้วย Face ID / Touch ID</h3>
 
-                            {biometricEnabled && (
-                                <p className="mobile-lock-description">
-                                    บัญชีนี้มี Passkey อยู่แล้ว คุณสามารถใช้ปลดล็อกหรือเพิ่ม Passkey สำหรับอุปกรณ์นี้ได้
+                            {!native && webPasskeyRegisteredOnDevice && (
+                                <p className="mobile-lock-description" role="status">
+                                    ✓ อุปกรณ์นี้ลงทะเบียน Passkey แล้ว สามารถใช้ Face ID / Touch ID เพื่อปลดล็อกได้
                                 </p>
                             )}
 
-                            {!native && isWebAuthnAvailable() && (
+                            {!native && !webPasskeyRegisteredOnDevice && biometricEnabled && (
+                                <p className="mobile-lock-description">
+                                    บัญชีนี้มี Passkey อยู่แล้ว แต่เบราว์เซอร์นี้ยังไม่เคยยืนยัน Passkey หาก Passkey ซิงก์กับอุปกรณ์นี้ คุณสามารถทดลองปลดล็อกได้ หรือเพิ่ม Passkey สำหรับเบราว์เซอร์นี้
+                                </p>
+                            )}
+
+                            {!native && isWebAuthnAvailable() && !webPasskeyRegisteredOnDevice && (
                                 <button
                                     className="mobile-lock-primary"
                                     type="button"
@@ -726,7 +775,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 <h1>ปลดล็อกแอป</h1>
                 <p className="mobile-lock-description">ยืนยันตัวตนเพื่อเข้าถึงข้อมูลรายรับของคุณ</p>
                 {recoveryMessage && <p className="mobile-lock-settings-recovery" role="status">{recoveryMessage}</p>}
-                {biometricEnabled ? (
+                {biometricEnabled || (!native && webPasskeyRegisteredOnDevice) ? (
                     <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Face ID / Touch ID</button>
                 ) : null}
                 <form onSubmit={unlockWithPin} className="mobile-lock-form">

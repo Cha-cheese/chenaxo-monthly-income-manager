@@ -1,7 +1,6 @@
 import {
     startAuthentication,
     startRegistration,
-    type AuthenticationResponseJSON,
     type RegistrationResponseJSON,
 } from '@simplewebauthn/browser';
 import { supabase } from '../lib';
@@ -51,7 +50,7 @@ export async function isWebAuthnPlatformAuthenticatorAvailable(): Promise<boolea
     }
 }
 
-export async function registerWebAuthnCredential(label = 'This device'): Promise<void> {
+export async function registerWebAuthnCredential(label = 'This device'): Promise<string> {
     const result = await invoke<{ options: RegistrationOptions }>({
         action: 'registration-options',
     });
@@ -64,13 +63,14 @@ export async function registerWebAuthnCredential(label = 'This device'): Promise
         label,
     });
     if (!verification.verified) throw new Error('การลงทะเบียน Passkey ไม่สำเร็จ');
+    return response.id;
 }
 
-export async function authenticateWithWebAuthn(): Promise<void> {
+export async function authenticateWithWebAuthn(): Promise<string> {
     const result = await invoke<{ options: AuthenticationOptions }>({
         action: 'authentication-options',
     });
-    const response: AuthenticationResponseJSON = await startAuthentication({
+    const response = await startAuthentication({
         optionsJSON: {
             ...result.options,
             hints: ['client-device'],
@@ -81,6 +81,8 @@ export async function authenticateWithWebAuthn(): Promise<void> {
         response,
     });
     if (!verification.verified) throw new Error('การยืนยัน Passkey ไม่สำเร็จ');
+    return response.id;
+
 }
 
 export async function listWebAuthnCredentials(): Promise<WebAuthnCredential[]> {
