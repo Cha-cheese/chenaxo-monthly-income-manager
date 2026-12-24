@@ -1147,7 +1147,7 @@ async function confirmSaveMember() {
                 : 'ลบถาวร';
 
         const warning = action === 'delete'
-            ? '\n\nการลบจะทำได้เฉพาะสมาชิกที่ไม่มีประวัติการเงินหรือบิลที่ระบบป้องกันไว้'
+            ? '\n\nลบได้เฉพาะสมาชิกที่ไม่เคยมีประวัติชำระเงินจริง บิลที่ยังไม่ชำระจะถูกลบพร้อมสมาชิก'
             : '\nข้อมูลบิลและประวัติการชำระเงินเดิมจะยังคงอยู่';
 
         if (!window.confirm(`ยืนยัน${actionText}สมาชิก ${selected.length} รายชื่อ?${warning}`)) return;
@@ -2177,8 +2177,8 @@ async function confirmSaveMember() {
                             {memberAction.type === 'delete' ? (
                                 <p>
                                     {language === 'en'
-                                        ? 'Members with bill history cannot be deleted, to protect historical records.'
-                                        : 'ระบบจะไม่อนุญาตให้ลบสมาชิกที่มีประวัติบิล เพื่อรักษาข้อมูลย้อนหลัง'}
+                                        ? 'Members with payment history cannot be permanently deleted. Unpaid bills do not prevent deletion.'
+                                        : 'ไม่สามารถลบสมาชิกที่เคยมีประวัติชำระเงินจริงได้ ส่วนบิลที่ยังไม่ชำระจะถูกลบพร้อมสมาชิก'}
                                 </p>
                             ) : (
                                 <p>
