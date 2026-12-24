@@ -203,9 +203,38 @@ export default function MemberDetailPage({
         };
     }, [member.id]);
 
-    const totalDue = bills.reduce((sum, bill) => sum + bill.amount_due, 0);
-    const totalPaid = bills.reduce((sum, bill) => sum + bill.paid, 0);
-    const totalRemaining = bills.reduce(
+    const historyItems: BillWithPayments[] = [
+        ...bills,
+        ...historicalRecords.map(record => {
+            const payments: Payment[] = (record.payments ?? []).map((payment, index) => ({
+                id: `${record.id}-${index}`,
+                bill_id: record.id,
+                amount: Number(payment.amount || 0),
+                paid_at: payment.paid_at,
+                method: payment.method,
+                note: payment.note,
+                voided_at: null,
+                void_reason: null
+            }));
+            const amountDue = Number(record.amount_due);
+            const paid = payments.reduce((sum, payment) => sum + payment.amount, 0);
+
+            return {
+                id: record.id,
+                billing_month: record.billing_month,
+                amount_due: amountDue,
+                due_date: record.due_date,
+                note: null,
+                paid,
+                remaining: Math.max(0, amountDue - paid),
+                payments
+            };
+        })
+    ].sort((a, b) => b.billing_month.localeCompare(a.billing_month));
+
+    const totalDue = historyItems.reduce((sum, bill) => sum + bill.amount_due, 0);
+    const totalPaid = historyItems.reduce((sum, bill) => sum + bill.paid, 0);
+    const totalRemaining = historyItems.reduce(
         (sum, bill) => sum + bill.remaining,
         0
     );
@@ -217,16 +246,16 @@ export default function MemberDetailPage({
 
         const today = new Date().toLocaleDateString('en-CA');
 
+        if (bill.due_date < today) {
+            return { label: 'เกินกำหนด', className: 'overdue' };
+        }
+
         if (bill.due_date > today) {
             return { label: 'ยังไม่ถึงกำหนด', className: 'not-due' };
         }
 
         if (bill.paid > 0) {
             return { label: 'ชำระบางส่วน', className: 'partial' };
-        }
-
-        if (bill.due_date < today) {
-            return { label: 'เกินกำหนด', className: 'overdue' };
         }
 
         return { label: 'ยังไม่ชำระ', className: 'unpaid' };
@@ -305,7 +334,7 @@ export default function MemberDetailPage({
 
                 <div className="member-detail-info">
                     <span><ReceiptText size={16} /> จำนวนบิลทั้งหมด</span>
-                    <strong>{bills.length}</strong>
+                    <strong>{historyItems.length}</strong>
                     <small>เดือน</small>
                 </div>
             </section>
@@ -321,7 +350,6 @@ export default function MemberDetailPage({
                 <div className="member-detail-section-head">
                     <div>
                         <h3>ประวัติบิลและการชำระเงิน</h3>
-                        <p>ข้อมูลย้อนหลังจากฐานข้อมูลทั้งหมด</p>
                     </div>
                 </div>
 
@@ -351,7 +379,7 @@ export default function MemberDetailPage({
                         </div>
 
                         <div className="member-detail-bills">
-                            {bills.map(bill => {
+                            {historyItems.map(bill => {
                                 const status = getStatus(bill);
 
                                 return (
@@ -425,73 +453,7 @@ export default function MemberDetailPage({
                     </>
                 )}
 
-                {historicalRecords.length > 0 && (
-                    <div className="member-detail-historical">
-                        <div className="member-detail-historical-head">
-                            <div>
-                                <h3>ข้อมูลอ้างอิงย้อนหลัง</h3>
-                                <p>ข้อมูลที่บันทึกไว้เพื่อใช้อ้างอิง ไม่รวมในยอดบิลและรายรับจริง</p>
-                            </div>
-                            <span>{historicalRecords.length} เดือน</span>
-                        </div>
-
-                        {historicalRecords.map(record => {
-                            const payments = record.payments ?? [];
-                            const paid = payments.reduce(
-                                (sum, payment) => sum + Number(payment.amount || 0),
-                                0
-                            );
-
-                            return (
-                                <article className="member-detail-historical-card" key={record.id}>
-                                    <div className="member-detail-bill-head">
-                                        <div>
-                                            <h4>{formatMonth(record.billing_month, language)}</h4>
-                                            <span>ครบกำหนด {formatDate(record.due_date, language)}</span>
-                                        </div>
-                                        <span className="member-detail-historical-label">ข้อมูลย้อนหลัง</span>
-                                    </div>
-
-                                    <div className="member-detail-amounts">
-                                        <div>
-                                            <span>ยอดเรียกเก็บ</span>
-                                            <strong>{money(record.amount_due)}</strong>
-                                        </div>
-                                        <div>
-                                            <span>รับชำระตามประวัติ</span>
-                                            <strong>{money(paid)}</strong>
-                                        </div>
-                                        <div>
-                                            <span>ยอดคงเหลือตามประวัติ</span>
-                                            <strong>{money(Math.max(0, record.amount_due - paid))}</strong>
-                                        </div>
-                                    </div>
-
-                                    {payments.length > 0 && (
-                                        <div className="member-detail-payments">
-                                            <h5>รายการรับชำระย้อนหลัง</h5>
-                                            {payments.map((payment, index) => (
-                                                <div className="member-detail-payment" key={`${record.id}-${index}`}>
-                                                    <div>
-                                                        <strong>{money(Number(payment.amount))}</strong>
-                                                        <span>{formatDate(payment.paid_at, language)}</span>
-                                                    </div>
-                                                    <div className="member-detail-payment-meta">
-                                                        <span>{payment.method || 'ไม่ระบุวิธีชำระ'}</span>
-                                                        {payment.note && (
-                                                            <small data-no-translate="true">{payment.note}</small>
-                                                        )}
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    )}
-                                </article>
-                            );
-                        })}
-                    </div>
-                )}
-            </section>
+                            </section>
         </div></LocalizedContent>
     );
 }

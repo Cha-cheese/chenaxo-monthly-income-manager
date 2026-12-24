@@ -508,18 +508,23 @@ async function updatePassword(e: React.FormEvent) {
             // Payment status is calculated only from real bills and non-voided payments.
             const [
                 { data: billRows, error: billError },
-                { data: paymentRows, error: paymentError }
+                { data: paymentRows, error: paymentError },
+                { data: historicalRows, error: historicalError }
             ] = await Promise.all([
                 supabase
                     .from('monthly_bills')
                     .select('id, member_id, amount_due, due_date'),
                 supabase
                     .from('payments')
-                    .select('bill_id, amount, voided_at')
+                    .select('bill_id, amount, voided_at'),
+                supabase
+                    .from('historical_records')
+                    .select('member_id, amount_due, due_date, payments')
             ]);
 
             if (billError) throw billError;
             if (paymentError) throw paymentError;
+            if (historicalError) throw historicalError;
 
             const paidByBill: Record<string, number> = {};
             for (const payment of paymentRows ?? []) {
@@ -558,6 +563,38 @@ async function updatePassword(e: React.FormEvent) {
                     summary.notDue += 1;
                 } else if (bill.due_date < today) {
                     summary.overdue += 1;
+                } else if (paid > 0) {
+                    summary.partial += 1;
+                } else {
+                    summary.unpaid += 1;
+                }
+            }
+
+            // Historical bills count toward member payment status,
+            // but remain excluded from actual income and reports.
+            for (const record of historicalRows ?? []) {
+                const summary = summaryByMember[record.member_id] ??= {
+                    paid: 0,
+                    partial: 0,
+                    overdue: 0,
+                    unpaid: 0,
+                    notDue: 0,
+                    billCount: 0
+                };
+
+                summary.billCount += 1;
+
+                const due = Number(record.amount_due);
+                const paid = (Array.isArray(record.payments) ? record.payments : [])
+                    .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+                const balance = Math.round((due - paid) * 100) / 100;
+
+                if (balance <= 0) {
+                    summary.paid += 1;
+                } else if (record.due_date < today) {
+                    summary.overdue += 1;
+                } else if (record.due_date > today) {
+                    summary.notDue += 1;
                 } else if (paid > 0) {
                     summary.partial += 1;
                 } else {

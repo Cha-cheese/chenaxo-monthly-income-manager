@@ -1,7 +1,7 @@
 CREATE TABLE IF NOT EXISTS public.historical_records (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id),
-    member_id uuid NOT NULL REFERENCES public.members(id),
+    member_id uuid NOT NULL,
     billing_month date NOT NULL,
     amount_due numeric(12,2) NOT NULL CHECK (amount_due >= 0),
     due_date date NOT NULL,
@@ -11,7 +11,11 @@ CREATE TABLE IF NOT EXISTS public.historical_records (
     CONSTRAINT historical_records_month_first
         CHECK (EXTRACT(day FROM billing_month) = 1),
     CONSTRAINT historical_records_unique_month
-        UNIQUE (owner_id, member_id, billing_month)
+        UNIQUE (owner_id, member_id, billing_month),
+    CONSTRAINT historical_records_owner_member_fkey
+        FOREIGN KEY (owner_id, member_id)
+        REFERENCES public.members (owner_id, id)
+        ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS historical_records_member_month_idx

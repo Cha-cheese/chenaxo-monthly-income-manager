@@ -26,6 +26,7 @@ type Bill = {
     paid: number;
     remaining: number;
     payments: Payment[];
+    source?: 'historical';
 };
 
 type Payment = {
@@ -49,6 +50,7 @@ type HistoricalRecord = {
     id: string;
     member_id: string;
     nickname: string;
+    surname: string;
     billing_month: string;
     amount_due: number;
     due_date: string;
@@ -81,16 +83,16 @@ function getStatus(bill: Bill) {
         return { label: 'ชำระครบ', className: 'bill-paid' };
     }
 
+    if (bill.due_date < localDateString()) {
+        return { label: 'เกินกำหนด', className: 'bill-overdue' };
+    }
+
     if (bill.due_date > localDateString()) {
         return { label: 'ยังไม่ถึงกำหนด', className: 'bill-not-due' };
     }
 
     if (bill.paid > 0) {
         return { label: 'ชำระบางส่วน', className: 'bill-partial' };
-    }
-
-    if (bill.due_date < localDateString()) {
-        return { label: 'เกินกำหนด', className: 'bill-overdue' };
     }
 
     return { label: 'ยังไม่ชำระ', className: 'bill-unpaid' };
@@ -248,9 +250,8 @@ export default function BillingPage({
 
                 return {
                     ...row,
-                    nickname: member
-                        ? `${member.nickname} ${member.surname || ''}`.trim()
-                        : 'ไม่พบชื่อสมาชิก',
+                    nickname: member?.nickname ?? 'ไม่พบชื่อสมาชิก',
+                    surname: member?.surname ?? '',
                     amount_due: Number(row.amount_due),
                     payments: Array.isArray(row.payments) ? row.payments : []
                 };
@@ -278,6 +279,42 @@ export default function BillingPage({
         }
     }, [quickPay, onQuickPayHandled]);
 
+    const displayBills = useMemo<Bill[]>(() => {
+        const historicalBills: Bill[] = historicalRecords.map(record => {
+            const payments: Payment[] = (record.payments ?? []).map((payment, index) => ({
+                id: `${record.id}-${index}`,
+                amount: Number(payment.amount || 0),
+                paid_at: payment.paid_at,
+                method: payment.method,
+                note: payment.note,
+                voided_at: null,
+                void_reason: null
+            }));
+            const paid = payments.reduce((sum, payment) => sum + payment.amount, 0);
+            const amountDue = Number(record.amount_due);
+
+            return {
+                id: record.id,
+                member_id: record.member_id,
+                billing_month: record.billing_month,
+                amount_due: amountDue,
+                due_date: record.due_date,
+                note: null,
+                nickname: record.nickname,
+                surname: record.surname,
+                paid,
+                remaining: Math.max(0, amountDue - paid),
+                payments,
+                source: 'historical'
+            };
+        });
+
+        return [...bills, ...historicalBills].sort((a, b) =>
+            a.due_date.localeCompare(b.due_date) ||
+            a.nickname.localeCompare(b.nickname)
+        );
+    }, [bills, historicalRecords]);
+
     const totals = useMemo(() => ({
         count: bills.length,
         due: bills.reduce((sum, b) => sum + b.amount_due, 0),
@@ -288,12 +325,12 @@ export default function BillingPage({
     const quickPayBills = useMemo(() => {
         const keyword = quickPayQuery.trim().toLowerCase();
 
-        return bills.filter((bill) => {
+        return displayBills.filter((bill) => {
             const hasBalance = bill.remaining > 0;
             const fullName = `${bill.nickname} ${bill.surname}`.toLowerCase();
             return hasBalance && (!keyword || fullName.includes(keyword));
         });
-    }, [bills, quickPayQuery]);
+    }, [displayBills, quickPayQuery]);
 
     function openPayment(bill: Bill) {
         setSelectedBill(bill);
@@ -322,13 +359,23 @@ export default function BillingPage({
         setError('');
 
         try {
-            const { error: paymentError } = await supabase.rpc('record_payment', {
-                p_bill_id: selectedBill.id,
+            const paidAt = new Date(`${paymentDate}T12:00:00`).toISOString();
+            const paymentArgs = {
                 p_amount: amount,
-                p_paid_at: new Date(`${paymentDate}T12:00:00`).toISOString(),
+                p_paid_at: paidAt,
                 p_method: paymentMethod,
                 p_note: paymentNote.trim() || null
-            });
+            };
+
+            const { error: paymentError } = selectedBill.source === 'historical'
+                ? await supabase.rpc('record_historical_payment', {
+                    p_record_id: selectedBill.id,
+                    ...paymentArgs
+                })
+                : await supabase.rpc('record_payment', {
+                    p_bill_id: selectedBill.id,
+                    ...paymentArgs
+                });
 
             if (paymentError) throw paymentError;
 
@@ -421,7 +468,7 @@ export default function BillingPage({
 
                 {loading ? (
                     <p className="muted billing-loading">กำลังโหลดข้อมูลบิล...</p>
-                ) : bills.length === 0 ? (
+                ) : displayBills.length === 0 ? (
                     <div className="billing-empty">
                         <ReceiptText size={32} />
                         <h3>ยังไม่มีบิลในเดือนนี้</h3>
@@ -442,7 +489,7 @@ export default function BillingPage({
                                 </tr>
                             </thead>
                             <tbody>
-                                {bills.map((bill) => {
+                                {displayBills.map((bill) => {
                                     const status = getStatus(bill);
 
                                     return (
@@ -485,88 +532,14 @@ export default function BillingPage({
                 )}
 
                 <div className="billing-footer">
-                    <span>{language === 'th' ? `แสดง ${bills.length} บิล` : `Showing ${bills.length} bills`}</span>
+                    <span>{language === 'th' ? `แสดง ${displayBills.length} บิล` : `Showing ${displayBills.length} bills`}</span>
                     <button type="button" onClick={() => void loadBills()} disabled={loading}>
                         <RefreshCw size={14} /> รีเฟรชข้อมูล
                     </button>
                 </div>
             </section>
 
-            <section className="panel billing-panel billing-historical-panel">
-                <div className="panel-head billing-head">
-                    <div>
-                        <h3>ข้อมูลอ้างอิงย้อนหลัง</h3>
-                        <p>ประวัติของเดือน {monthTitle} แยกจากบิลและยอดรับชำระจริง</p>
-                    </div>
-                    <span className="billing-historical-count">{historicalRecords.length} รายการ</span>
-                </div>
-
-                {loading ? (
-                    <p className="muted billing-loading">กำลังโหลดข้อมูลย้อนหลัง...</p>
-                ) : historicalRecords.length === 0 ? (
-                    <div className="billing-empty">
-                        <ReceiptText size={28} />
-                        <h3>ไม่มีข้อมูลย้อนหลังในเดือนนี้</h3>
-                    </div>
-                ) : (
-                    <div className="table-wrap">
-                        <table className="billing-table">
-                            <thead>
-                                <tr>
-                                    <th>สมาชิก</th>
-                                    <th>วันครบกำหนด</th>
-                                    <th>ยอดเรียกเก็บย้อนหลัง</th>
-                                    <th>รับชำระตามประวัติ</th>
-                                    <th>คงเหลือตามประวัติ</th>
-                                    <th>รายการรับชำระ</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {historicalRecords.map(record => {
-                                    const payments = record.payments ?? [];
-                                    const paid = payments.reduce(
-                                        (sum, payment) => sum + Number(payment.amount || 0), 0
-                                    );
-
-                                    return (
-                                        <tr key={record.id}>
-                                            <td>
-                                                <b data-no-translate="true">{record.nickname}</b>
-                                                <div className="billing-historical-tag">ข้อมูลย้อนหลัง</div>
-                                            </td>
-                                            <td>{formatDate(record.due_date, language)}</td>
-                                            <td>{money(record.amount_due)}</td>
-                                            <td>{money(paid)}</td>
-                                            <td>{money(Math.max(0, record.amount_due - paid))}</td>
-                                            <td>
-                                                {payments.length === 0 ? '-' : (
-                                                    <div className="billing-historical-payments">
-                                                        {payments.map((payment, index) => (
-                                                            <div key={`${record.id}-${index}`}>
-                                                                <b>{money(Number(payment.amount))}</b>
-                                                                <small>
-                                                                    {formatDate(payment.paid_at, language)}
-                                                                    {' · '}
-                                                                    {payment.method || 'ไม่ระบุวิธี'}
-                                                                </small>
-                                                                {payment.note && (
-                                                                    <small data-no-translate="true">{payment.note}</small>
-                                                                )}
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                )}
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </section>
-
-            {quickPayOpen && (
+                        {quickPayOpen && (
                 <div className="modal-backdrop">
                     <div className="modal billing-modal quick-pay-modal">
                         <div className="billing-modal-head">
@@ -598,7 +571,7 @@ export default function BillingPage({
 
                         {loading ? (
                             <p className="muted billing-loading">กำลังโหลดบิล...</p>
-                        ) : bills.length === 0 ? (
+                        ) : displayBills.length === 0 ? (
                             <div className="billing-empty quick-pay-empty">
                                 <ReceiptText size={30} />
                                 <h3>ยังไม่มีบิลของเดือนนี้</h3>
