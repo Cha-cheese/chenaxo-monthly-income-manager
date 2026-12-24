@@ -6,6 +6,7 @@ import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import {
     authenticateWithWebAuthn,
     isWebAuthnAvailable,
+    isWebAuthnPlatformAuthenticatorAvailable,
     listWebAuthnCredentials,
     registerWebAuthnCredential,
 } from '../lib/webauthn';
@@ -63,6 +64,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
 
     const [screen, setScreen] = useState<Screen>('checking');
     const [pin, setPin] = useState('');
+    const [pinEntryVisible, setPinEntryVisible] = useState(false);
     const [confirmPin, setConfirmPin] = useState('');
     const [biometricAvailable, setBiometricAvailable] = useState(false);
     const [biometricEnabled, setBiometricEnabled] = useState(false);
@@ -162,7 +164,8 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                         setBiometricAvailable(availability.isAvailable);
                     }
                 } else {
-                    setBiometricAvailable(isWebAuthnAvailable());
+                    const available = await isWebAuthnPlatformAuthenticatorAvailable();
+                    if (!cancelled) setBiometricAvailable(available);
                 }
 
                 const pinStatus = await accountPin('status');
@@ -221,11 +224,6 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
         return () => { cancelled = true; };
     }, [native, biometricServer, webPasskeyDeviceKey]);
 
-    useEffect(() => {
-        if (!native || screen !== 'locked' || !biometricEnabled || autoPromptedRef.current) return;
-        autoPromptedRef.current = true;
-        void unlockWithBiometric();
-    }, [native, screen, biometricEnabled, unlockWithBiometric]);
 
     useEffect(() => {
         if (!lockedUntil || lockedUntil <= Date.now()) return;
@@ -343,13 +341,13 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 });
                 await setStoredCredential(biometricServer, 'biometric', 'enabled');
             } else {
-                if (!isWebAuthnAvailable()) {
-                    throw new Error('เบราว์เซอร์นี้ไม่รองรับ WebAuthn หรือไม่ได้ใช้งาน HTTPS');
+                if (!await isWebAuthnPlatformAuthenticatorAvailable()) {
+                    throw new Error('อุปกรณ์นี้ไม่พบระบบยืนยันตัวตนในเครื่อง หรือจำเป็นต้องใช้งานผ่าน HTTPS');
                 }
                 const credentialId = await registerWebAuthnCredential('This device');
+                setWebPasskeyRegisteredOnDevice(true);
                 try {
                     localStorage.setItem(webPasskeyDeviceKey, credentialId);
-                    setWebPasskeyRegisteredOnDevice(true);
                 } catch (storageError) {
                     console.warn('Unable to save local Passkey device status:', storageError);
                 }
@@ -579,7 +577,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                                 </p>
                             )}
 
-                            {!native && isWebAuthnAvailable() && !webPasskeyRegisteredOnDevice && (
+                            {!native && biometricAvailable && !webPasskeyRegisteredOnDevice && (
                                 <button
                                     className="mobile-lock-primary"
                                     type="button"
@@ -601,7 +599,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                                 </button>
                             )}
 
-                            {!isWebAuthnAvailable() && !native && !biometricEnabled && (
+                            {!biometricAvailable && !native && !biometricEnabled && (
                                 <p className="mobile-lock-description">
                                     อุปกรณ์หรือเบราว์เซอร์นี้ยังไม่รองรับ Passkey หรือจำเป็นต้องใช้งานผ่าน HTTPS
                                 </p>
@@ -775,15 +773,44 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 <h1>ปลดล็อกแอป</h1>
                 <p className="mobile-lock-description">ยืนยันตัวตนเพื่อเข้าถึงข้อมูลรายรับของคุณ</p>
                 {recoveryMessage && <p className="mobile-lock-settings-recovery" role="status">{recoveryMessage}</p>}
-                {biometricEnabled || (!native && webPasskeyRegisteredOnDevice) ? (
-                    <button className="mobile-lock-biometric" type="button" onClick={() => void unlockWithBiometric()} disabled={busy}>◎　ปลดล็อกด้วย Face ID / Touch ID</button>
+                {error && <p className="mobile-lock-error" role="alert">{error}</p>}
+
+                {(biometricEnabled || (!native && webPasskeyRegisteredOnDevice)) ? (
+                    <button
+                        className="mobile-lock-biometric"
+                        type="button"
+                        onClick={() => void unlockWithBiometric()}
+                        disabled={busy}
+                    >
+                        ◎　เข้าใช้งานด้วย Face ID / Touch ID
+                    </button>
+                ) : biometricAvailable ? (
+                    <button
+                        className="mobile-lock-biometric"
+                        type="button"
+                        onClick={() => void enableBiometric()}
+                        disabled={busy}
+                    >
+                        {busy ? 'กำลังลงทะเบียน…' : '＋　ลงทะเบียน Face ID / Touch ID บนอุปกรณ์นี้'}
+                    </button>
                 ) : null}
-                <form onSubmit={unlockWithPin} className="mobile-lock-form">
-                    <label htmlFor="mobile-pin-unlock">PIN 6 หลัก</label>
-                    <input ref={pinInputRef} id="mobile-pin-unlock" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="current-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />
-                    {error && <p className="mobile-lock-error" role="alert">{error}</p>}
-                    <button className="mobile-lock-primary" type="submit" disabled={busy || (lockedUntil > Date.now())}>{busy ? 'กำลังตรวจสอบ…' : 'ปลดล็อกด้วย PIN'}</button>
-                </form>
+
+                <button
+                    className="mobile-lock-secondary"
+                    type="button"
+                    onClick={() => setPinEntryVisible((visible) => !visible)}
+                    disabled={busy}
+                >
+                    {pinEntryVisible ? 'ซ่อนช่อง PIN' : 'เข้าใช้งานด้วย PIN 6 หลัก'}
+                </button>
+
+                {pinEntryVisible && (
+                    <form onSubmit={unlockWithPin} className="mobile-lock-form">
+                        <label htmlFor="mobile-pin-unlock">PIN 6 หลัก</label>
+                        <input ref={pinInputRef} id="mobile-pin-unlock" type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="current-password" maxLength={6} value={pin} onChange={(event) => setPin(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="••••••" required />
+                        <button className="mobile-lock-primary" type="submit" disabled={busy || (lockedUntil > Date.now())}>{busy ? 'กำลังตรวจสอบ…' : 'ปลดล็อกด้วย PIN'}</button>
+                    </form>
+                )}
 
                 <button
                     className="mobile-lock-forgot"
