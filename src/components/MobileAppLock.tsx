@@ -349,9 +349,12 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 try {
                     credentialId = await registerWebAuthnCredential('This device');
                 } catch (registrationError) {
-                    const errorName = registrationError instanceof Error
-                        ? registrationError.name
-                        : '';
+                    const errorName =
+                        typeof registrationError === 'object' &&
+                        registrationError !== null &&
+                        'name' in registrationError
+                            ? String((registrationError as { name?: unknown }).name ?? '')
+                            : '';
 
                     if (errorName !== 'InvalidStateError') {
                         throw registrationError;
