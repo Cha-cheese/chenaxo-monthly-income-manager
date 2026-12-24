@@ -344,10 +344,27 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 if (!await isWebAuthnPlatformAuthenticatorAvailable()) {
                     throw new Error('อุปกรณ์นี้ไม่พบระบบยืนยันตัวตนในเครื่อง หรือจำเป็นต้องใช้งานผ่าน HTTPS');
                 }
-                const credentialId = await registerWebAuthnCredential('This device');
-                setWebPasskeyRegisteredOnDevice(true);
+                let credentialId: string;
+
+                try {
+                    credentialId = await registerWebAuthnCredential('This device');
+                } catch (registrationError) {
+                    const errorName = registrationError instanceof Error
+                        ? registrationError.name
+                        : '';
+
+                    if (errorName !== 'InvalidStateError') {
+                        throw registrationError;
+                    }
+
+                    // This authenticator already has a credential.
+                    // Verify the existing Passkey instead of registering it again.
+                    credentialId = await authenticateWithWebAuthn();
+                }
+
                 try {
                     localStorage.setItem(webPasskeyDeviceKey, credentialId);
+                    setWebPasskeyRegisteredOnDevice(true);
                 } catch (storageError) {
                     console.warn('Unable to save local Passkey device status:', storageError);
                 }
