@@ -71,7 +71,10 @@ export async function authenticateWithWebAuthn(): Promise<void> {
         action: 'authentication-options',
     });
     const response: AuthenticationResponseJSON = await startAuthentication({
-        optionsJSON: result.options,
+        optionsJSON: {
+            ...result.options,
+            hints: ['client-device'],
+        },
     });
     const verification = await invoke<{ verified: boolean }>({
         action: 'authentication-verify',
