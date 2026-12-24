@@ -358,7 +358,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
             setScreen('unlocked');
         } catch (biometricError) {
             console.error('Unable to enable biometric:', biometricError);
-            setError('ยังลงทะเบียน Face ID / Touch ID หรือ Passkey ไม่สำเร็จ คุณสามารถใช้ PIN และลองอีกครั้งภายหลังได้');
+            setError('ยังเปิดใช้ Face ID / Touch ID ไม่สำเร็จ คุณสามารถใช้ PIN และลองอีกครั้งภายหลังได้');
         } finally {
             setBusy(false);
         }
@@ -567,13 +567,13 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
 
                             {!native && webPasskeyRegisteredOnDevice && (
                                 <p className="mobile-lock-description" role="status">
-                                    ✓ อุปกรณ์นี้ลงทะเบียน Passkey แล้ว สามารถใช้ Face ID / Touch ID เพื่อปลดล็อกได้
+                                    ✓ เปิดใช้ Face ID / Touch ID บนอุปกรณ์นี้แล้ว
                                 </p>
                             )}
 
                             {!native && !webPasskeyRegisteredOnDevice && biometricEnabled && (
                                 <p className="mobile-lock-description">
-                                    บัญชีนี้มี Passkey อยู่แล้ว แต่เบราว์เซอร์นี้ยังไม่เคยยืนยัน Passkey หาก Passkey ซิงก์กับอุปกรณ์นี้ คุณสามารถทดลองปลดล็อกได้ หรือเพิ่ม Passkey สำหรับเบราว์เซอร์นี้
+                                    บัญชีนี้มี Face ID / Touch ID ที่เปิดใช้ไว้แล้ว แต่เบราว์เซอร์นี้ยังไม่พบข้อมูลบนอุปกรณ์นี้ คุณสามารถเปิดใช้ Face ID / Touch ID บนอุปกรณ์นี้ได้
                                 </p>
                             )}
 
@@ -584,7 +584,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                                     onClick={() => void enableBiometric()}
                                     disabled={busy}
                                 >
-                                    {busy ? 'กำลังลงทะเบียน…' : 'เพิ่ม Face ID / Touch ID บนอุปกรณ์นี้'}
+                                    {busy ? 'กำลังเปิดใช้…' : 'เปิดใช้ Face ID / Touch ID'}
                                 </button>
                             )}
 
@@ -595,7 +595,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                                     onClick={() => void enableBiometric()}
                                     disabled={busy}
                                 >
-                                    {busy ? 'กำลังลงทะเบียน…' : 'เปิดใช้งาน Face ID / Touch ID'}
+                                    {busy ? 'กำลังเปิดใช้…' : 'เปิดใช้ Face ID / Touch ID'}
                                 </button>
                             )}
 
@@ -753,10 +753,10 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                 <section className="mobile-lock-card">
                     <div className="mobile-lock-biometric-icon">◎</div>
                     <p className="mobile-lock-eyebrow">เพิ่มความสะดวกและความปลอดภัย</p>
-                    <h1>เปิดใช้งาน Face ID / Touch ID?</h1>
+                    <h1>เปิดใช้ Face ID / Touch ID?</h1>
                     <p className="mobile-lock-description">{native ? 'ใช้ Face ID, Touch ID หรือวิธีที่อุปกรณ์รองรับ' : 'ใช้ Passkey ผ่าน Face ID, Touch ID, Windows Hello หรือวิธียืนยันตัวตนที่อุปกรณ์และเบราว์เซอร์รองรับ'} เพื่อปลดล็อกแอป โดยยังใช้ PIN 6 หลักเป็นวิธีสำรองได้</p>
                     {error && <p className="mobile-lock-error" role="alert">{error}</p>}
-                    <button className="mobile-lock-primary" type="button" onClick={enableBiometric} disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'เปิดใช้งาน Face ID / Touch ID'}</button>
+                    <button className="mobile-lock-primary" type="button" onClick={enableBiometric} disabled={busy}>{busy ? 'กำลังตรวจสอบ…' : 'เปิดใช้ Face ID / Touch ID'}</button>
                     <button className="mobile-lock-secondary" type="button" onClick={() => setScreen('unlocked')} disabled={busy}>ใช้ PIN อย่างเดียวก่อน</button>
                 </section>
             </main>
@@ -791,7 +791,7 @@ export default function MobileAppLock({ userId, email, onLogout, children }: Pro
                         onClick={() => void enableBiometric()}
                         disabled={busy}
                     >
-                        {busy ? 'กำลังลงทะเบียน…' : '＋　ลงทะเบียน Face ID / Touch ID บนอุปกรณ์นี้'}
+                        {busy ? 'กำลังเปิดใช้…' : '＋　เปิดใช้ Face ID / Touch ID'}
                     </button>
                 ) : null}
 
