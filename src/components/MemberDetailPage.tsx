@@ -48,6 +48,21 @@ type BillWithPayments = Bill & {
     payments: Payment[];
 };
 
+type HistoricalPayment = {
+    amount: number;
+    paid_at: string;
+    method: string | null;
+    note: string | null;
+};
+
+type HistoricalRecord = {
+    id: string;
+    billing_month: string;
+    amount_due: number;
+    due_date: string;
+    payments: HistoricalPayment[];
+};
+
 type Props = {
     member: Member;
     onBack: () => void;
@@ -84,6 +99,7 @@ export default function MemberDetailPage({
 }: Props) {
     const { language } = useLanguage();
     const [bills, setBills] = useState<BillWithPayments[]>([]);
+    const [historicalRecords, setHistoricalRecords] = useState<HistoricalRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -149,7 +165,24 @@ export default function MemberDetailPage({
                     };
                 });
 
-                if (!cancelled) setBills(result);
+                const { data: historicalRows, error: historicalError } = await supabase
+                    .from('historical_records')
+                    .select('id,billing_month,amount_due,due_date,payments')
+                    .eq('member_id', member.id)
+                    .order('billing_month', { ascending: false });
+
+                if (historicalError) throw historicalError;
+
+                const historicalResult: HistoricalRecord[] = (historicalRows ?? []).map(row => ({
+                    ...row,
+                    amount_due: Number(row.amount_due),
+                    payments: Array.isArray(row.payments) ? row.payments : []
+                }));
+
+                if (!cancelled) {
+                    setBills(result);
+                    setHistoricalRecords(historicalResult);
+                }
             } catch (err) {
                 if (!cancelled) {
                     setError(
@@ -296,7 +329,7 @@ export default function MemberDetailPage({
                     <p className="member-detail-message">กำลังโหลดประวัติ...</p>
                 ) : error ? (
                     <p className="member-detail-error">{error}</p>
-                ) : bills.length === 0 ? (
+                ) : bills.length === 0 && historicalRecords.length === 0 ? (
                     <p className="member-detail-message">
                         ยังไม่มีประวัติบิลของสมาชิกคนนี้
                     </p>
@@ -390,6 +423,73 @@ export default function MemberDetailPage({
                             })}
                         </div>
                     </>
+                )}
+
+                {historicalRecords.length > 0 && (
+                    <div className="member-detail-historical">
+                        <div className="member-detail-historical-head">
+                            <div>
+                                <h3>ข้อมูลอ้างอิงย้อนหลัง</h3>
+                                <p>ข้อมูลที่บันทึกไว้เพื่อใช้อ้างอิง ไม่รวมในยอดบิลและรายรับจริง</p>
+                            </div>
+                            <span>{historicalRecords.length} เดือน</span>
+                        </div>
+
+                        {historicalRecords.map(record => {
+                            const payments = record.payments ?? [];
+                            const paid = payments.reduce(
+                                (sum, payment) => sum + Number(payment.amount || 0),
+                                0
+                            );
+
+                            return (
+                                <article className="member-detail-historical-card" key={record.id}>
+                                    <div className="member-detail-bill-head">
+                                        <div>
+                                            <h4>{formatMonth(record.billing_month, language)}</h4>
+                                            <span>ครบกำหนด {formatDate(record.due_date, language)}</span>
+                                        </div>
+                                        <span className="member-detail-historical-label">ข้อมูลย้อนหลัง</span>
+                                    </div>
+
+                                    <div className="member-detail-amounts">
+                                        <div>
+                                            <span>ยอดเรียกเก็บ</span>
+                                            <strong>{money(record.amount_due)}</strong>
+                                        </div>
+                                        <div>
+                                            <span>รับชำระตามประวัติ</span>
+                                            <strong>{money(paid)}</strong>
+                                        </div>
+                                        <div>
+                                            <span>ยอดคงเหลือตามประวัติ</span>
+                                            <strong>{money(Math.max(0, record.amount_due - paid))}</strong>
+                                        </div>
+                                    </div>
+
+                                    {payments.length > 0 && (
+                                        <div className="member-detail-payments">
+                                            <h5>รายการรับชำระย้อนหลัง</h5>
+                                            {payments.map((payment, index) => (
+                                                <div className="member-detail-payment" key={`${record.id}-${index}`}>
+                                                    <div>
+                                                        <strong>{money(Number(payment.amount))}</strong>
+                                                        <span>{formatDate(payment.paid_at, language)}</span>
+                                                    </div>
+                                                    <div className="member-detail-payment-meta">
+                                                        <span>{payment.method || 'ไม่ระบุวิธีชำระ'}</span>
+                                                        {payment.note && (
+                                                            <small data-no-translate="true">{payment.note}</small>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </article>
+                            );
+                        })}
+                    </div>
                 )}
             </section>
         </div></LocalizedContent>

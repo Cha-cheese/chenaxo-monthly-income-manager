@@ -741,3 +741,40 @@
     border: 1px solid #a8e8f0;
     font-weight: 700;
 }
+
+/* Historical reference records - separate from actual billing */
+.billing-historical-panel {
+    margin-top: 18px;
+}
+
+.billing-historical-tag {
+    display: inline-block;
+    margin-top: 5px;
+    padding: 4px 8px;
+    border-radius: 7px;
+    background: var(--surface, #f3f4f6);
+    color: var(--text-muted, #777);
+    font-size: 11px;
+}
+
+.billing-historical-count {
+    color: var(--text-muted, #777);
+    font-size: 12px;
+}
+
+.billing-historical-payments {
+    display: grid;
+    gap: 7px;
+    min-width: 130px;
+}
+
+.billing-historical-payments > div {
+    display: grid;
+    gap: 3px;
+}
+
+.billing-historical-payments small {
+    color: var(--text-muted, #777);
+    font-size: 11px;
+    overflow-wrap: anywhere;
+}

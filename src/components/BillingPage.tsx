@@ -38,6 +38,23 @@ type Payment = {
     void_reason: string | null;
 };
 
+type HistoricalPayment = {
+    amount: number;
+    paid_at: string;
+    method: string | null;
+    note: string | null;
+};
+
+type HistoricalRecord = {
+    id: string;
+    member_id: string;
+    nickname: string;
+    billing_month: string;
+    amount_due: number;
+    due_date: string;
+    payments: HistoricalPayment[];
+};
+
 function localDateString() {
     const d = new Date();
     return [
@@ -95,6 +112,7 @@ export default function BillingPage({
     });
 
     const [bills, setBills] = useState<Bill[]>([]);
+    const [historicalRecords, setHistoricalRecords] = useState<HistoricalRecord[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [message, setMessage] = useState('');
@@ -195,7 +213,51 @@ export default function BillingPage({
                 };
             });
 
+            const { data: historicalRows, error: historicalError } = await supabase
+                .from('historical_records')
+                .select('id,member_id,billing_month,amount_due,due_date,payments')
+                .eq('billing_month', monthStart)
+                .order('due_date', { ascending: true });
+
+            if (historicalError) throw historicalError;
+
+            const historicalMemberIds = [
+                ...new Set((historicalRows ?? []).map(row => row.member_id))
+            ];
+
+            let historicalMemberMap = new Map<string, { nickname: string; surname: string }>();
+
+            if (historicalMemberIds.length > 0) {
+                const { data: historicalMembers, error: historicalMembersError } = await supabase
+                    .from('members')
+                    .select('id,nickname,surname')
+                    .in('id', historicalMemberIds);
+
+                if (historicalMembersError) throw historicalMembersError;
+
+                historicalMemberMap = new Map(
+                    (historicalMembers ?? []).map(member => [
+                        member.id,
+                        { nickname: member.nickname, surname: member.surname }
+                    ])
+                );
+            }
+
+            const historicalResult: HistoricalRecord[] = (historicalRows ?? []).map(row => {
+                const member = historicalMemberMap.get(row.member_id);
+
+                return {
+                    ...row,
+                    nickname: member
+                        ? `${member.nickname} ${member.surname || ''}`.trim()
+                        : 'ไม่พบชื่อสมาชิก',
+                    amount_due: Number(row.amount_due),
+                    payments: Array.isArray(row.payments) ? row.payments : []
+                };
+            });
+
             setBills(result);
+            setHistoricalRecords(historicalResult);
         } catch (err) {
             const message = err instanceof Error ? err.message : 'ไม่สามารถโหลดข้อมูลบิลได้';
             setError(message);
@@ -428,6 +490,80 @@ export default function BillingPage({
                         <RefreshCw size={14} /> รีเฟรชข้อมูล
                     </button>
                 </div>
+            </section>
+
+            <section className="panel billing-panel billing-historical-panel">
+                <div className="panel-head billing-head">
+                    <div>
+                        <h3>ข้อมูลอ้างอิงย้อนหลัง</h3>
+                        <p>ประวัติของเดือน {monthTitle} แยกจากบิลและยอดรับชำระจริง</p>
+                    </div>
+                    <span className="billing-historical-count">{historicalRecords.length} รายการ</span>
+                </div>
+
+                {loading ? (
+                    <p className="muted billing-loading">กำลังโหลดข้อมูลย้อนหลัง...</p>
+                ) : historicalRecords.length === 0 ? (
+                    <div className="billing-empty">
+                        <ReceiptText size={28} />
+                        <h3>ไม่มีข้อมูลย้อนหลังในเดือนนี้</h3>
+                    </div>
+                ) : (
+                    <div className="table-wrap">
+                        <table className="billing-table">
+                            <thead>
+                                <tr>
+                                    <th>สมาชิก</th>
+                                    <th>วันครบกำหนด</th>
+                                    <th>ยอดเรียกเก็บย้อนหลัง</th>
+                                    <th>รับชำระตามประวัติ</th>
+                                    <th>คงเหลือตามประวัติ</th>
+                                    <th>รายการรับชำระ</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {historicalRecords.map(record => {
+                                    const payments = record.payments ?? [];
+                                    const paid = payments.reduce(
+                                        (sum, payment) => sum + Number(payment.amount || 0), 0
+                                    );
+
+                                    return (
+                                        <tr key={record.id}>
+                                            <td>
+                                                <b data-no-translate="true">{record.nickname}</b>
+                                                <div className="billing-historical-tag">ข้อมูลย้อนหลัง</div>
+                                            </td>
+                                            <td>{formatDate(record.due_date, language)}</td>
+                                            <td>{money(record.amount_due)}</td>
+                                            <td>{money(paid)}</td>
+                                            <td>{money(Math.max(0, record.amount_due - paid))}</td>
+                                            <td>
+                                                {payments.length === 0 ? '-' : (
+                                                    <div className="billing-historical-payments">
+                                                        {payments.map((payment, index) => (
+                                                            <div key={`${record.id}-${index}`}>
+                                                                <b>{money(Number(payment.amount))}</b>
+                                                                <small>
+                                                                    {formatDate(payment.paid_at, language)}
+                                                                    {' · '}
+                                                                    {payment.method || 'ไม่ระบุวิธี'}
+                                                                </small>
+                                                                {payment.note && (
+                                                                    <small data-no-translate="true">{payment.note}</small>
+                                                                )}
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    </div>
+                )}
             </section>
 
             {quickPayOpen && (

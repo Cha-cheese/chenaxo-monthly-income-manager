@@ -737,3 +737,51 @@
     background: #60313b;
     border-color: #e47783;
 }
+
+/* Historical reference records - separate from actual bills */
+.member-detail-historical {
+    display: grid;
+    gap: 12px;
+    margin-top: 22px;
+    padding-top: 20px;
+    border-top: 1px dashed var(--border-color, #ddd);
+}
+
+.member-detail-historical-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.member-detail-historical-head h3 {
+    margin: 0 0 5px;
+    font-size: 15px;
+}
+
+.member-detail-historical-head p {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-muted, #777);
+}
+
+.member-detail-historical-head > span,
+.member-detail-historical-label {
+    padding: 5px 9px;
+    border-radius: 7px;
+    background: var(--surface, #f3f4f6);
+    color: var(--text-muted, #777);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.member-detail-historical-card {
+    padding: 15px;
+    border: 1px dashed var(--border-color, #ddd);
+    border-radius: 10px;
+    background: var(--surface, #fff);
+}
+
+.member-detail-historical-label {
+    color: var(--text-muted, #777);
+}
