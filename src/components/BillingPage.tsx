@@ -83,16 +83,16 @@ function getStatus(bill: Bill) {
         return { label: 'ชำระครบ', className: 'bill-paid' };
     }
 
+    if (bill.paid > 0) {
+        return { label: 'ชำระบางส่วน', className: 'bill-partial' };
+    }
+
     if (bill.due_date < localDateString()) {
         return { label: 'เกินกำหนด', className: 'bill-overdue' };
     }
 
     if (bill.due_date > localDateString()) {
         return { label: 'ยังไม่ถึงกำหนด', className: 'bill-not-due' };
-    }
-
-    if (bill.paid > 0) {
-        return { label: 'ชำระบางส่วน', className: 'bill-partial' };
     }
 
     return { label: 'ยังไม่ชำระ', className: 'bill-unpaid' };
@@ -272,6 +272,12 @@ export default function BillingPage({
     }, [loadBills]);
 
     useEffect(() => {
+        const refresh = () => { void loadBills(); };
+        window.addEventListener('chenaxo:data-changed', refresh);
+        return () => window.removeEventListener('chenaxo:data-changed', refresh);
+    }, [loadBills]);
+
+    useEffect(() => {
         if (quickPay) {
             setQuickPayQuery('');
             setQuickPayOpen(true);
@@ -316,11 +322,11 @@ export default function BillingPage({
     }, [bills, historicalRecords]);
 
     const totals = useMemo(() => ({
-        count: bills.length,
-        due: bills.reduce((sum, b) => sum + b.amount_due, 0),
-        paid: bills.reduce((sum, b) => sum + b.paid, 0),
-        remaining: bills.reduce((sum, b) => sum + b.remaining, 0)
-    }), [bills]);
+        count: displayBills.length,
+        due: displayBills.reduce((sum, b) => sum + b.amount_due, 0),
+        paid: displayBills.reduce((sum, b) => sum + b.paid, 0),
+        remaining: displayBills.reduce((sum, b) => sum + b.remaining, 0)
+    }), [displayBills]);
 
     const quickPayBills = useMemo(() => {
         const keyword = quickPayQuery.trim().toLowerCase();
@@ -382,6 +388,7 @@ export default function BillingPage({
             setSelectedBill(null);
             setMessage('บันทึกรับชำระเรียบร้อยแล้ว');
             await loadBills();
+            window.dispatchEvent(new Event('chenaxo:data-changed'));
         } catch (err) {
             setError(err instanceof Error ? err.message : 'บันทึกการชำระไม่สำเร็จ');
         } finally {

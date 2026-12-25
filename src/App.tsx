@@ -559,12 +559,12 @@ async function updatePassword(e: React.FormEvent) {
 
                 if (balance <= 0) {
                     summary.paid += 1;
-                } else if (bill.due_date > today) {
-                    summary.notDue += 1;
-                } else if (bill.due_date < today) {
-                    summary.overdue += 1;
                 } else if (paid > 0) {
                     summary.partial += 1;
+                } else if (bill.due_date < today) {
+                    summary.overdue += 1;
+                } else if (bill.due_date > today) {
+                    summary.notDue += 1;
                 } else {
                     summary.unpaid += 1;
                 }
@@ -591,12 +591,12 @@ async function updatePassword(e: React.FormEvent) {
 
                 if (balance <= 0) {
                     summary.paid += 1;
+                } else if (paid > 0) {
+                    summary.partial += 1;
                 } else if (record.due_date < today) {
                     summary.overdue += 1;
                 } else if (record.due_date > today) {
                     summary.notDue += 1;
-                } else if (paid > 0) {
-                    summary.partial += 1;
                 } else {
                     summary.unpaid += 1;
                 }

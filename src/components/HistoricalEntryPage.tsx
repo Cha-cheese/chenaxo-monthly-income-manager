@@ -405,9 +405,10 @@ async function saveRecords() {
             return;
         }
 
-        setMessage(`บันทึกข้อมูลอ้างอิงย้อนหลังสำเร็จ ${data} เดือน (ไม่กระทบยอดจริง)`);
+        setMessage(`บันทึกข้อมูลอ้างอิงย้อนหลังสำเร็จ ${data} เดือน (ยอดชำระย้อนหลังจะถูกรวมในรายได้จริง)`);
         setRecords([]);
         setMemberId('');
+        window.dispatchEvent(new Event('chenaxo:data-changed'));
 
         } catch {
             setError('เกิดข้อผิดพลาดระหว่างบันทึกข้อมูล กรุณาลองอีกครั้ง');

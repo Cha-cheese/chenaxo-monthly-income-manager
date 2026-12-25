@@ -158,6 +158,13 @@ export default function DashboardPage({
     const [paymentTotal, setPaymentTotal] = useState(0);
     const [paymentsLoading, setPaymentsLoading] = useState(true);
     const [paymentError, setPaymentError] = useState('');
+    const [dataVersion, setDataVersion] = useState(0);
+
+    useEffect(() => {
+        const refresh = () => setDataVersion((value) => value + 1);
+        window.addEventListener('chenaxo:data-changed', refresh);
+        return () => window.removeEventListener('chenaxo:data-changed', refresh);
+    }, []);
 
     const now = new Date();
     const today = localDateString(now);
@@ -190,8 +197,18 @@ export default function DashboardPage({
                 if (billError) throw billError;
 
                 const rows = billRows ?? [];
+                const { data: historicalRows, error: historicalError } = await supabase
+                    .from('historical_records')
+                    .select('id,member_id,amount_due,due_date,payments')
+                    .eq('billing_month', currentMonthStart);
+                if (historicalError) throw historicalError;
+                const historical = historicalRows ?? [];
+
                 const billIds = rows.map((bill) => bill.id);
-                const memberIds = [...new Set(rows.map((bill) => bill.member_id))];
+                const memberIds = [...new Set([
+                    ...rows.map((bill) => bill.member_id),
+                    ...historical.map((bill) => bill.member_id)
+                ])];
 
                 let memberMap = new Map<string, { nickname: string; surname: string }>();
 
@@ -230,29 +247,39 @@ export default function DashboardPage({
                     paymentRows = (data ?? []) as typeof paymentRows;
                 }
 
-                const result: Bill[] = rows.map((row) => {
-                    const payments = paymentRows.filter(
-                        (payment) => payment.bill_id === row.id && !payment.voided_at
-                    );
-
-                    const paid = payments.reduce(
-                        (sum, payment) => sum + Number(payment.amount),
-                        0
-                    );
-
-                    const member = memberMap.get(row.member_id);
-                    const amountDue = Number(row.amount_due);
-
-                    return {
-                        ...row,
-                        amount_due: amountDue,
-                        nickname: member?.nickname ?? t('dashboardUnknownMember'),
-                        surname: member?.surname ?? '',
-                        paid,
-                        remaining: Math.max(0, amountDue - paid)
-                    };
-                });
-
+                const result: Bill[] = [
+                    ...rows.map((row) => {
+                        const paid = paymentRows
+                            .filter((payment) => payment.bill_id === row.id && !payment.voided_at)
+                            .reduce((sum, payment) => sum + Number(payment.amount), 0);
+                        const member = memberMap.get(row.member_id);
+                        const amountDue = Number(row.amount_due);
+                        return {
+                            ...row,
+                            amount_due: amountDue,
+                            nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                            surname: member?.surname ?? '',
+                            paid,
+                            remaining: Math.max(0, amountDue - paid)
+                        };
+                    }),
+                    ...historical.map((row) => {
+                        const paid = (Array.isArray(row.payments) ? row.payments : [])
+                            .reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
+                        const member = memberMap.get(row.member_id);
+                        const amountDue = Number(row.amount_due);
+                        return {
+                            id: row.id,
+                            member_id: row.member_id,
+                            amount_due: amountDue,
+                            due_date: row.due_date,
+                            nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                            surname: member?.surname ?? '',
+                            paid,
+                            remaining: Math.max(0, amountDue - paid)
+                        };
+                    })
+                ];
                 let recentLogs: ActivityLog[] = [];
 
                 const { data: logRows, error: logError } = await supabase
@@ -287,7 +314,7 @@ export default function DashboardPage({
         return () => {
             cancelled = true;
         };
-    }, [currentMonthStart]);
+    }, [currentMonthStart, dataVersion]);
 
     useEffect(() => {
         let cancelled = false;
@@ -298,24 +325,40 @@ export default function DashboardPage({
                 const allBills: { id: string; member_id: string; amount_due: number; due_date: string }[] = [];
                 for (let offset = 0; ; offset += 1000) {
                     const { data, error: billError } = await supabase.from('monthly_bills')
-                        .select('id,member_id,amount_due,due_date').order('due_date', { ascending: true })
+                        .select('id,member_id,amount_due,due_date')
+                        .order('due_date', { ascending: true })
                         .range(offset, offset + 999);
                     if (billError) throw billError;
                     const page = (data ?? []) as typeof allBills;
                     allBills.push(...page);
                     if (page.length < 1000) break;
                 }
+
+                const { data: historicalRows, error: historicalError } = await supabase
+                    .from('historical_records')
+                    .select('id,member_id,amount_due,due_date,payments');
+                if (historicalError) throw historicalError;
+                const historical = historicalRows ?? [];
+
                 const paidByBill = new Map<string, number>();
                 for (let offset = 0; offset < allBills.length; offset += 400) {
                     const ids = allBills.slice(offset, offset + 400).map((bill) => bill.id);
                     if (!ids.length) continue;
                     const { data, error: paymentError } = await supabase.from('payments')
-                        .select('bill_id,amount,voided_at').in('bill_id', ids).is('voided_at', null);
+                        .select('bill_id,amount,voided_at')
+                        .in('bill_id', ids)
+                        .is('voided_at', null);
                     if (paymentError) throw paymentError;
-                    (data ?? []).forEach((payment: any) => paidByBill.set(payment.bill_id,
-                        (paidByBill.get(payment.bill_id) ?? 0) + Number(payment.amount)));
+                    (data ?? []).forEach((payment: any) => paidByBill.set(
+                        payment.bill_id,
+                        (paidByBill.get(payment.bill_id) ?? 0) + Number(payment.amount)
+                    ));
                 }
-                const memberIds = [...new Set(allBills.map((bill) => bill.member_id))];
+
+                const memberIds = [...new Set([
+                    ...allBills.map((bill) => bill.member_id),
+                    ...historical.map((bill) => bill.member_id)
+                ])];
                 const memberMap = new Map<string, { nickname: string; surname: string }>();
                 for (let offset = 0; offset < memberIds.length; offset += 400) {
                     const ids = memberIds.slice(offset, offset + 400);
@@ -324,22 +367,48 @@ export default function DashboardPage({
                     if (memberError) throw memberError;
                     (data ?? []).forEach((member: any) => memberMap.set(member.id, member));
                 }
-                const outstanding = allBills.map((bill) => {
-                    const paid = paidByBill.get(bill.id) ?? 0;
-                    const member = memberMap.get(bill.member_id);
-                    return { ...bill, amount_due: Number(bill.amount_due), paid,
-                        remaining: Math.max(0, Number(bill.amount_due) - paid),
-                        nickname: member?.nickname ?? t('dashboardUnknownMember'), surname: member?.surname ?? '' };
-                }).filter((bill) => bill.remaining > 0)
-                  .sort((a, b) => a.due_date.localeCompare(b.due_date));
+
+                const outstanding = [
+                    ...allBills.map((bill) => {
+                        const paid = paidByBill.get(bill.id) ?? 0;
+                        const member = memberMap.get(bill.member_id);
+                        return {
+                            ...bill,
+                            amount_due: Number(bill.amount_due),
+                            paid,
+                            remaining: Math.max(0, Number(bill.amount_due) - paid),
+                            nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                            surname: member?.surname ?? ''
+                        };
+                    }),
+                    ...historical.map((bill) => {
+                        const paid = (Array.isArray(bill.payments) ? bill.payments : [])
+                            .reduce((sum: number, payment: any) => sum + Number(payment.amount || 0), 0);
+                        const member = memberMap.get(bill.member_id);
+                        return {
+                            id: bill.id,
+                            member_id: bill.member_id,
+                            amount_due: Number(bill.amount_due),
+                            due_date: bill.due_date,
+                            paid,
+                            remaining: Math.max(0, Number(bill.amount_due) - paid),
+                            nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                            surname: member?.surname ?? ''
+                        };
+                    })
+                ].filter((bill) => bill.remaining > 0 && bill.due_date < today)
+                 .sort((a, b) => a.due_date.localeCompare(b.due_date));
+
                 if (!cancelled) setAllOutstanding(outstanding);
             } catch (err) {
                 if (!cancelled) console.error('Dashboard outstanding balances error:', err);
-            } finally { if (!cancelled) setOutstandingLoading(false); }
+            } finally {
+                if (!cancelled) setOutstandingLoading(false);
+            }
         }
         void loadAllOutstanding();
         return () => { cancelled = true; };
-    }, []);
+    }, [dataVersion, today]);
 
     useEffect(() => {
         let cancelled = false;
@@ -380,7 +449,16 @@ export default function DashboardPage({
                     if (billError) throw billError;
                     (data ?? []).forEach((bill: any) => billMember.set(bill.id, bill.member_id));
                 }
-                const memberIds = [...new Set([...billMember.values()])];
+                const { data: historicalRows, error: historicalError } = await supabase
+                    .from('historical_records')
+                    .select('id,member_id,payments');
+                if (historicalError) throw historicalError;
+                const historical = historicalRows ?? [];
+
+                const memberIds = [...new Set([
+                    ...billMember.values(),
+                    ...historical.map((record) => record.member_id)
+                ])];
                 const memberNames = new Map<string, { nickname: string; surname: string }>();
                 for (let offset = 0; offset < memberIds.length; offset += 400) {
                     const { data, error: memberError } = await supabase.from('members')
@@ -388,18 +466,49 @@ export default function DashboardPage({
                     if (memberError) throw memberError;
                     (data ?? []).forEach((member: any) => memberNames.set(member.id, member));
                 }
-                const result = rows.map((row) => {
-                    const member = memberNames.get(billMember.get(row.bill_id) ?? '');
-                    return { ...row, amount: Number(row.amount), nickname: member?.nickname ?? t('dashboardUnknownMember'), surname: member?.surname ?? '' };
-                });
-                if (!cancelled) { setPaymentRecords(result); setPaymentTotal(result.reduce((sum, row) => sum + row.amount, 0)); }
+                const result = [
+                    ...rows.map((row) => {
+                        const member = memberNames.get(billMember.get(row.bill_id) ?? '');
+                        return {
+                            ...row,
+                            amount: Number(row.amount),
+                            nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                            surname: member?.surname ?? ''
+                        };
+                    }),
+                    ...historical.flatMap((record) =>
+                        (Array.isArray(record.payments) ? record.payments : [])
+                            .filter((payment: any) => {
+                                if (!start || !end) return true;
+                                const paidAt = new Date(payment.paid_at);
+                                return paidAt >= start && paidAt < end;
+                            })
+                            .map((payment: any, index: number) => {
+                                const member = memberNames.get(record.member_id);
+                                return {
+                                    id: `${record.id}-${index}`,
+                                    bill_id: record.id,
+                                    amount: Number(payment.amount || 0),
+                                    paid_at: payment.paid_at,
+                                    method: payment.method ?? null,
+                                    nickname: member?.nickname ?? t('dashboardUnknownMember'),
+                                    surname: member?.surname ?? ''
+                                };
+                            })
+                    )
+                ].sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+
+                if (!cancelled) {
+                    setPaymentRecords(result);
+                    setPaymentTotal(result.reduce((sum, row) => sum + row.amount, 0));
+                }
             } catch (err) {
                 if (!cancelled) { setPaymentRecords([]); setPaymentTotal(0); setPaymentError(err instanceof Error ? err.message : t('dashboardLoadError')); }
             } finally { if (!cancelled) setPaymentsLoading(false); }
         }
         void loadPaymentRecords();
         return () => { cancelled = true; };
-    }, [paymentMode, paymentFrom, paymentTo, language]);
+    }, [paymentMode, paymentFrom, paymentTo, language, dataVersion]);
 
     useEffect(() => {
         let cancelled = false;
@@ -454,6 +563,23 @@ export default function DashboardPage({
 
                     if (page.length < 1000) break;
                 }
+
+                const { data: historicalRows, error: historicalError } = await supabase
+                    .from('historical_records')
+                    .select('payments');
+                if (historicalError) throw historicalError;
+
+                (historicalRows ?? []).forEach((record) => {
+                    (Array.isArray(record.payments) ? record.payments : []).forEach((payment: any) => {
+                        const paidAt = String(payment.paid_at || '');
+                        if (!paidAt) return;
+                        if (startDate && new Date(paidAt) < startDate) return;
+                        paymentRows.push({
+                            amount: Number(payment.amount || 0),
+                            paid_at: paidAt
+                        });
+                    });
+                });
 
                 const totals = new Map<string, number>();
 
@@ -515,7 +641,7 @@ export default function DashboardPage({
         return () => {
             cancelled = true;
         };
-    }, [chartRange, language]);
+    }, [chartRange, language, dataVersion]);
 
     const totals = useMemo(() => ({
         due: bills.reduce((sum, bill) => sum + bill.amount_due, 0),
@@ -622,7 +748,9 @@ export default function DashboardPage({
                         <span>{t('dashboardOutstanding')}</span>
                         <span className="overview-stat-icon orange"><Clock3 size={19} /></span>
                     </div>
-                    <strong className="overview-orange">{loading ? '—' : money(totals.remaining)}</strong>
+                    <strong className="overview-orange">
+                        {outstandingLoading ? '—' : money(allOutstanding.reduce((sum, bill) => sum + bill.remaining, 0))}
+                    </strong>
                     <small>{t('dashboardRemaining')}</small>
                 </article>
 

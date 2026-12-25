@@ -41,6 +41,21 @@ type Payment = {
     void_reason: string | null;
 };
 
+type HistoricalRecord = {
+    id: string;
+    member_id: string;
+    billing_month: string;
+    amount_due: number;
+    due_date: string;
+    payments: Array<{
+        id?: string;
+        amount: number;
+        paid_at: string;
+        method?: string | null;
+        note?: string | null;
+    }> | null;
+};
+
 type Member = {
     id: string;
     nickname: string;
@@ -120,6 +135,23 @@ async function fetchBills(endMonth: string): Promise<Bill[]> {
     return rows;
 }
 
+async function fetchHistoricalRecords(endMonth: string): Promise<HistoricalRecord[]> {
+    const rows: HistoricalRecord[] = [];
+    for (let offset = 0; ; offset += PAGE_SIZE) {
+        const { data, error } = await supabase!
+            .from('historical_records')
+            .select('id,member_id,billing_month,amount_due,due_date,payments')
+            .lte('billing_month', monthStart(endMonth))
+            .order('billing_month', { ascending: true })
+            .range(offset, offset + PAGE_SIZE - 1);
+        if (error) throw error;
+        const page = (data || []) as HistoricalRecord[];
+        rows.push(...page);
+        if (page.length < PAGE_SIZE) break;
+    }
+    return rows;
+}
+
 async function fetchPayments(billIds: string[]): Promise<Payment[]> {
     const result: Payment[] = [];
 
@@ -172,6 +204,7 @@ export default function ReportPage() {
     const [bills, setBills] = useState<Bill[]>([]);
     const [payments, setPayments] = useState<Payment[]>([]);
     const [members, setMembers] = useState<Member[]>([]);
+    const [dataVersion, setDataVersion] = useState(0);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -203,17 +236,46 @@ export default function ReportPage() {
         try {
             // Load all bills up to the report end month so old unpaid bills
             // are included in the outstanding balance.
-            const allBills = await fetchBills(rangeEnd);
-            const billIds = allBills.map((bill) => bill.id);
+            // Load current data for accurate outstanding balances.
+            const currentMonth = monthString(new Date());
+            const [normalBills, historicalRecords] = await Promise.all([
+                fetchBills(currentMonth),
+                fetchHistoricalRecords(currentMonth),
+            ]);
+
+            const historicalBills: Bill[] = historicalRecords.map((record) => ({
+                id: record.id,
+                member_id: record.member_id,
+                billing_month: record.billing_month,
+                amount_due: Number(record.amount_due),
+                due_date: record.due_date,
+                note: null,
+            }));
+
+            const allBills = [...normalBills, ...historicalBills];
+            const billIds = normalBills.map((bill) => bill.id);
             const memberIds = [...new Set(allBills.map((bill) => bill.member_id))];
 
-            const [allPayments, allMembers] = await Promise.all([
+            const [normalPayments, allMembers] = await Promise.all([
                 billIds.length ? fetchPayments(billIds) : Promise.resolve([]),
                 memberIds.length ? fetchMembers(memberIds) : Promise.resolve([]),
             ]);
 
+            const historicalPayments: Payment[] = historicalRecords.flatMap((record) =>
+                (Array.isArray(record.payments) ? record.payments : []).map((payment, index) => ({
+                    id: payment.id || `${record.id}-${index}`,
+                    bill_id: record.id,
+                    amount: Number(payment.amount) || 0,
+                    paid_at: payment.paid_at,
+                    method: payment.method || null,
+                    note: payment.note || null,
+                    voided_at: null,
+                    void_reason: null,
+                }))
+            );
+
             setBills(allBills);
-            setPayments(allPayments);
+            setPayments([...normalPayments, ...historicalPayments]);
             setMembers(allMembers);
         } catch (err) {
             console.error('Report loading error:', err);
@@ -224,10 +286,15 @@ export default function ReportPage() {
     };
 
     useEffect(() => {
+        const handleDataChanged = () => setDataVersion((version) => version + 1);
+        window.addEventListener('chenaxo:data-changed', handleDataChanged);
+        return () => window.removeEventListener('chenaxo:data-changed', handleDataChanged);
+    }, []);
+
+    useEffect(() => {
         void loadReport();
-        // Reload when the selected period changes.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [rangeStart, rangeEnd]);
+    }, [rangeStart, rangeEnd, dataVersion]);
 
     const report = useMemo(() => {
         const memberMap = new Map(members.map((member) => [
@@ -237,7 +304,8 @@ export default function ReportPage() {
 
         const startDate = monthStart(effectiveStart);
         const endExclusive = `${monthEnd(rangeEnd)}T23:59:59.999`;
-        const endDate = monthEnd(rangeEnd);
+        const todayDate = new Date();
+        const today = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`;
 
         const paymentsByBill = new Map<string, Payment[]>();
         payments.forEach((payment) => {
@@ -249,7 +317,7 @@ export default function ReportPage() {
         const allBillRows: BillReport[] = bills.map((bill) => {
             const billPayments = paymentsByBill.get(bill.id) || [];
             const paid = billPayments
-                .filter((payment) => !payment.voided_at && dateOnly(payment.paid_at) <= endDate)
+                .filter((payment) => !payment.voided_at && dateOnly(payment.paid_at) <= today)
                 .reduce((sum, payment) => sum + Number(payment.amount), 0);
             const remaining = Math.max(0, Number(bill.amount_due) - paid);
             const dueDate = dateOnly(bill.due_date);
@@ -257,7 +325,7 @@ export default function ReportPage() {
             let status = 'ยังไม่ชำระ';
             if (remaining <= 0) status = 'ชำระครบ';
             else if (paid > 0) status = 'ชำระบางส่วน';
-            else if (dueDate < endDate) status = 'เกินกำหนด';
+            else if (dueDate < today) status = 'เกินกำหนด';
 
             return {
                 ...bill,
@@ -303,7 +371,9 @@ export default function ReportPage() {
             .filter((payment) => !payment.voided_at)
             .reduce((sum, payment) => sum + Number(payment.amount), 0);
 
-        const outstandingRows = allBillRows.filter((bill) => bill.remaining > 0);
+        const outstandingRows = allBillRows.filter((bill) =>
+            bill.remaining > 0 && dateOnly(bill.due_date) < today
+        );
         const outstanding = outstandingRows.reduce((sum, bill) => sum + bill.remaining, 0);
         const billed = periodBills.reduce((sum, bill) => sum + Number(bill.amount_due), 0);
         const periodPaid = periodBills.reduce((sum, bill) => sum + bill.paid, 0);
@@ -328,7 +398,7 @@ export default function ReportPage() {
         { รายการ: 'ยอดเรียกเก็บตามเดือนบิล', ค่า: report.billed },
         { รายการ: 'ยอดรับเงินจริงตามวันที่รับชำระ', ค่า: report.received },
         { รายการ: 'ยอดชำระของบิลในช่วงรายงาน', ค่า: report.periodPaid },
-        { รายการ: 'ยอดค้างชำระ ณ สิ้นช่วงรายงาน', ค่า: report.outstanding },
+        { รายการ: 'ยอดค้างชำระ ณ ปัจจุบัน (เฉพาะเกินกำหนด)', ค่า: report.outstanding },
         { รายการ: 'จำนวนสมาชิก', ค่า: report.memberCount },
         { รายการ: 'จำนวนบิล', ค่า: report.billCount },
     ];
@@ -815,9 +885,9 @@ export default function ReportPage() {
                         </div>
                         <div className="report-kpi panel">
                             <div className="report-kpi-icon orange"><Clock3 size={20} /></div>
-                            <span>ยอดค้าง ณ สิ้นช่วงรายงาน</span>
+                            <span>ยอดค้างชำระ ณ ปัจจุบัน</span>
                             <strong>{money(report.outstanding)}</strong>
-                            <small>รวมบิลเก่าที่ยังค้างอยู่</small>
+                            <small>เฉพาะบิลที่เกินกำหนดและยังมียอดคงเหลือ</small>
                         </div>
                         <div className="report-kpi panel">
                             <div className="report-kpi-icon purple"><Users size={20} /></div>

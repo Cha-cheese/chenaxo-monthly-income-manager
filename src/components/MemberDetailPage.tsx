@@ -103,6 +103,14 @@ export default function MemberDetailPage({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
+    const [dataVersion, setDataVersion] = useState(0);
+
+    useEffect(() => {
+        const refresh = () => setDataVersion(value => value + 1);
+        window.addEventListener('chenaxo:data-changed', refresh);
+        return () => window.removeEventListener('chenaxo:data-changed', refresh);
+    }, []);
+
     useEffect(() => {
         let cancelled = false;
 
@@ -201,7 +209,7 @@ export default function MemberDetailPage({
         return () => {
             cancelled = true;
         };
-    }, [member.id]);
+    }, [member.id, dataVersion]);
 
     const historyItems: BillWithPayments[] = [
         ...bills,
@@ -244,6 +252,10 @@ export default function MemberDetailPage({
             return { label: 'ชำระครบแล้ว', className: 'paid' };
         }
 
+        if (bill.paid > 0) {
+            return { label: 'ชำระบางส่วน', className: 'partial' };
+        }
+
         const today = new Date().toLocaleDateString('en-CA');
 
         if (bill.due_date < today) {
@@ -252,10 +264,6 @@ export default function MemberDetailPage({
 
         if (bill.due_date > today) {
             return { label: 'ยังไม่ถึงกำหนด', className: 'not-due' };
-        }
-
-        if (bill.paid > 0) {
-            return { label: 'ชำระบางส่วน', className: 'partial' };
         }
 
         return { label: 'ยังไม่ชำระ', className: 'unpaid' };
