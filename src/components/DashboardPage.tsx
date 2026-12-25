@@ -564,22 +564,38 @@ export default function DashboardPage({
                     if (page.length < 1000) break;
                 }
 
-                const { data: historicalRows, error: historicalError } = await supabase
-                    .from('historical_records')
-                    .select('payments');
-                if (historicalError) throw historicalError;
+                for (let offset = 0; ; offset += 1000) {
+                    const { data: historicalRows, error: historicalError } = await supabase
+                        .from('historical_records')
+                        .select('id,payments')
+                        .order('billing_month', { ascending: true })
+                        .order('id', { ascending: true })
+                        .range(offset, offset + 999);
 
-                (historicalRows ?? []).forEach((record) => {
-                    (Array.isArray(record.payments) ? record.payments : []).forEach((payment: any) => {
-                        const paidAt = String(payment.paid_at || '');
-                        if (!paidAt) return;
-                        if (startDate && new Date(paidAt) < startDate) return;
-                        paymentRows.push({
-                            amount: Number(payment.amount || 0),
-                            paid_at: paidAt
+                    if (historicalError) throw historicalError;
+
+                    const page = historicalRows ?? [];
+
+                    page.forEach((record) => {
+                        (Array.isArray(record.payments) ? record.payments : []).forEach((payment: any) => {
+                            const paidAt = String(payment.paid_at || '');
+                            const amount = Number(payment.amount || 0);
+
+                            if (!paidAt || !Number.isFinite(amount) || amount <= 0) return;
+
+                            const paidDate = new Date(paidAt);
+                            if (Number.isNaN(paidDate.getTime())) return;
+                            if (startDate && paidDate < startDate) return;
+
+                            paymentRows.push({
+                                amount,
+                                paid_at: paidAt
+                            });
                         });
                     });
-                });
+
+                    if (page.length < 1000) break;
+                }
 
                 const totals = new Map<string, number>();
 
